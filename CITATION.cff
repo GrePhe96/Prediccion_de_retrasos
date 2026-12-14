@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "Si utiliza esta plataforma en una investigación, cite como se indica."
+title: "PRANA: plataforma de predicción temprana de retrasos en proyectos de construcción pública mediante redes neuronales artificiales"
+abstract: >-
+  Plataforma de investigación que implementa un modelo de red neuronal artificial
+  (perceptrón multicapa) para estimar el porcentaje de retraso de proyectos de
+  construcción pública a partir de factores de desempeño, tipo de infraestructura
+  y actividad de ejecución. Incluye carga de datos históricos, entrenamiento
+  supervisado con partición train/validación/prueba, evaluación mediante matriz de
+  confusión, accuracy, precisión, recall, F1-score, AUC-ROC, MAE, RMSE y R², e
+  importancia de variables por permutación.
+type: software
+authors:
+  - family-names: "Gutiérrez Gavilán"
+    given-names: "Grecia Gianeli"
+    orcid: "https://orcid.org/0000-0002-6766-3410"
+version: 1.0.0
+date-released: "2026-12-14"
+license: MIT
+repository-code: "https://github.com/<usuario>/prana"
+keywords:
+  - redes neuronales artificiales
+  - predicción de retrasos
+  - construcción pública
+  - gestión de proyectos
+  - aprendizaje supervisado
+  - Ayacucho
+  - Perú

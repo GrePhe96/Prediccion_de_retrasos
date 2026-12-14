@@ -1,0 +1,2739 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRANA · Predicción de retrasos en obra pública con redes neuronales</title>
+<meta name="description" content="Plataforma de investigación para la predicción temprana de retrasos en proyectos de construcción pública mediante redes neuronales artificiales. UNSCH, Ayacucho 2026.">
+<style>
+:root{
+  --paper:#eef0e9;
+  --sheet:#fafbf6;
+  --ink:#0f1a17;
+  --ink-2:#2a3833;
+  --muted:#68736c;
+  --line:#d2d7ca;
+  --line-2:#b8c0b2;
+  --teal:#14514a;
+  --teal-deep:#0b302b;
+  --teal-soft:#e4ebe3;
+  --ochre:#b8862b;
+  --ochre-soft:#f6efdd;
+  --rust:#a8452a;
+  --rust-soft:#f7e8e2;
+  --green:#3f6b4a;
+  --green-soft:#e8f0e6;
+  --rail:#0c1815;
+  --display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --ui:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  --mono:"SFMono-Regular",ui-monospace,"Cascadia Mono","Roboto Mono",Consolas,monospace;
+  --sh:0 1px 2px rgba(15,26,23,.05),0 8px 24px -18px rgba(15,26,23,.35);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--ui);font-size:14.5px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,h4{font-family:var(--display);font-weight:600;letter-spacing:-.012em;margin:0}
+p{margin:0 0 12px}
+a{color:var(--teal)}
+code,kbd,samp{font-family:var(--mono);font-size:.9em;background:#e8ebe2;padding:1px 5px;border-radius:2px}
+hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+::selection{background:#cfdcc9;color:#0b302b}
+.app{display:grid;grid-template-columns:254px minmax(0,1fr);min-height:100vh}
+
+/* ---------- RAIL ---------- */
+.rail{position:sticky;top:0;height:100vh;background:var(--rail);color:#e9eee4;display:flex;flex-direction:column;overflow:hidden;z-index:40}
+.rail-topo{position:absolute;inset:0;width:100%;height:100%;opacity:.14;pointer-events:none}
+.rail-topo path{fill:none;stroke:#8fb39a;stroke-width:.9}
+.rail-topo path.hi{stroke:#b8862b;stroke-width:1.3;opacity:.8}
+.rail-head{position:relative;padding:24px 20px 18px;border-bottom:1px solid rgba(255,255,255,.09)}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:#fff}
+.brand-glyph{width:32px;height:32px;flex:0 0 32px;border:1px solid rgba(184,134,43,.65);display:grid;place-items:center;border-radius:2px}
+.brand-glyph svg{width:18px;height:18px}
+.brand-name{font-family:var(--display);font-size:19px;letter-spacing:.14em;line-height:1}
+.brand-sub{display:block;font-family:var(--ui);font-size:9.5px;letter-spacing:.15em;text-transform:uppercase;color:#8fa397;margin-top:5px}
+.rail-nav{position:relative;padding:14px 0;display:flex;flex-direction:column;gap:1px;overflow-y:auto;flex:1}
+.rail-nav a{display:flex;align-items:center;gap:11px;padding:9px 20px;color:#a2b2a7;font-size:13px;text-decoration:none;border-left:2px solid transparent;transition:background .15s,color .15s}
+.rail-nav a .num{font-family:var(--mono);font-size:10px;letter-spacing:.05em;opacity:.55;min-width:16px}
+.rail-nav a:hover{color:#fff;background:rgba(255,255,255,.045)}
+.rail-nav a.active{color:#fff;background:rgba(255,255,255,.07);border-left-color:var(--ochre)}
+.rail-nav a.active .num{opacity:1;color:var(--ochre)}
+.rail-nav .lbl{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#5f7268;padding:16px 20px 6px;font-weight:600}
+.rail-foot{position:relative;padding:14px 18px 16px;border-top:1px solid rgba(255,255,255,.09);font-size:11px;color:#8fa397}
+.rail-status{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:#7b8a80;flex:0 0 6px}
+.dot.ok{background:#7fb383;box-shadow:0 0 0 3px rgba(127,179,131,.16)}
+.dot.warn{background:#d3a34d;box-shadow:0 0 0 3px rgba(211,163,77,.16)}
+.dot.bad{background:#c96a52}
+.rail-foot .uni{font-size:10px;line-height:1.5;color:#6d8175;margin-top:8px}
+
+/* ---------- MAIN ---------- */
+main{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;padding:11px 38px;background:rgba(238,240,233,.985);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.crumb{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);letter-spacing:.04em;min-width:0}
+.crumb b{color:var(--ink);font-weight:600;font-family:var(--display);font-size:14px;letter-spacing:0}
+.crumb .sep{color:var(--line-2)}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.sheet{max-width:1180px;width:100%;margin:0 auto;padding:46px 38px 90px}
+section[hidden]{display:none!important}
+
+/* ---------- TYPE ---------- */
+.kicker{font-size:10px;letter-spacing:.19em;text-transform:uppercase;color:var(--muted);font-weight:600}
+h1.title{font-size:clamp(30px,4vw,46px);line-height:1.06;letter-spacing:-.02em;margin:10px 0 14px;max-width:19ch}
+.lead{font-size:16px;line-height:1.6;color:var(--ink-2);max-width:66ch}
+.sec-head{border-bottom:1px solid var(--line-2);padding-bottom:14px;margin-bottom:24px;display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.sec-head h2{font-size:30px;line-height:1.1;margin-top:6px}
+.sec-head .lead{font-size:14px;max-width:62ch;margin:0}
+.sec-head .spacer{flex:1}
+h3.sub{font-size:19px;margin:0 0 4px}
+h4.sub4{font-family:var(--ui);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:0 0 10px}
+.txt-sm{font-size:12.5px;color:var(--muted);line-height:1.55}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ---------- HERO ---------- */
+.hero{position:relative;padding:6px 0 4px}
+.hero .kicker{color:var(--teal)}
+.hero .lead{margin-bottom:20px}
+.hero-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:22px 0 26px}
+.hero-meta{display:flex;gap:8px;flex-wrap:wrap}
+.rule-wrap{margin:30px 0 8px;border-top:1px solid var(--line-2);padding-top:6px}
+.rule-cap{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}
+.rule-cap span{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.rule{display:block;width:100%;height:auto;overflow:visible}
+.rule text{font-family:var(--mono);font-size:9px;fill:var(--muted)}
+.rule .tick{stroke:var(--line-2);stroke-width:1}
+.rule .tick.major{stroke:var(--ink-2);stroke-width:1.2}
+.rule .band{fill:rgba(168,69,42,.06)}
+.rule .band-line{stroke:rgba(168,69,42,.35);stroke-dasharray:2 3}
+.rule .obs{fill:var(--teal);opacity:.75}
+.rule .marker{fill:var(--rust)}
+
+/* ---------- GRID / PANELS ---------- */
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g-2-1{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+.g-1-2{grid-template-columns:minmax(0,1fr) minmax(0,1.65fr)}
+.panel{background:var(--sheet);border:1px solid var(--line);border-radius:4px;box-shadow:var(--sh);min-width:0}
+.panel.flat{box-shadow:none}
+.panel-h{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.panel-h h3,.panel-h h4{font-family:var(--ui);font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;font-weight:700;color:var(--teal);margin:0}
+.panel-h .hint{font-size:11px;color:var(--muted);margin-left:auto;text-align:right}
+.panel-b{padding:16px}
+.panel-b.tight{padding:12px}
+.panel-f{padding:11px 16px;border-top:1px solid var(--line);background:#f3f5ee;font-size:12px;color:var(--muted);border-radius:0 0 4px 4px}
+
+/* ---------- BUTTONS ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 15px;border:1px solid var(--teal);background:var(--teal);color:#f7faf4;border-radius:3px;font-family:var(--ui);font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;cursor:pointer;transition:background .15s,border-color .15s,transform .08s;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--teal-deep);border-color:var(--teal-deep)}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}
+.btn[disabled],.btn.is-disabled{opacity:.4;cursor:not-allowed;pointer-events:none}
+.btn.ghost{background:transparent;color:var(--teal);border-color:var(--line-2)}
+.btn.ghost:hover{background:#e6ebe1;border-color:var(--teal);color:var(--teal-deep)}
+.btn.ochre{background:var(--ochre);border-color:var(--ochre);color:#231a08}
+.btn.ochre:hover{background:#a3771f;border-color:#a3771f}
+.btn.sm{padding:6px 11px;font-size:10.5px;letter-spacing:.06em}
+.btn.xs{padding:4px 8px;font-size:10px;letter-spacing:.04em}
+.btn.block{width:100%}
+.btn svg{width:13px;height:13px;flex:0 0 13px}
+.linkbtn{background:none;border:0;padding:0;color:var(--teal);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
+
+/* ---------- FORM ---------- */
+.field{display:block;min-width:0}
+.field>span,.field>label{display:block;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--muted);margin-bottom:5px}
+.field .help{font-size:11px;color:var(--muted);margin-top:4px;display:block;letter-spacing:0;text-transform:none;font-weight:400}
+input[type=text],input[type=number],input[type=search],select,textarea{width:100%;padding:8px 9px;border:1px solid var(--line-2);border-radius:3px;background:#fff;color:var(--ink);font-family:var(--ui);font-size:13px;line-height:1.3}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:28px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(20,81,74,.12)}
+input[type=range]{-webkit-appearance:none;width:100%;height:3px;background:var(--line-2);border-radius:2px;padding:0;border:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--teal);border:2px solid #fff;box-shadow:0 0 0 1px var(--teal);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--teal);border:2px solid #fff;cursor:pointer}
+input[type=file]{font-size:12px}
+.check{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;cursor:pointer;padding:3px 0}
+.check input{margin:2px 0 0;accent-color:var(--teal);width:14px;height:14px;flex:0 0 14px}
+.seg{display:flex;border:1px solid var(--line-2);border-radius:3px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:#fff;padding:7px 6px;font-family:var(--ui);font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--teal);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.tight{gap:6px}
+.stack{display:flex;flex-direction:column;gap:10px}
+
+/* ---------- CHIPS / BADGES ---------- */
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border:1px solid var(--line-2);border-radius:999px;background:#fff;font-size:10.5px;letter-spacing:.04em;color:var(--ink-2);white-space:nowrap}
+.chip b{font-family:var(--mono);font-weight:600;color:var(--ink)}
+.chip.ok{border-color:#a9c3ac;background:var(--green-soft);color:#2c5637}
+.chip.warn{border-color:#ddc28d;background:var(--ochre-soft);color:#75551b}
+.chip.bad{border-color:#d8a797;background:var(--rust-soft);color:#8a3722}
+.chip.idle{color:var(--muted);background:#f1f3ec}
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;padding:1px 6px;border-radius:2px;background:var(--teal-soft);color:var(--teal)}
+.tag.num{background:#eceee6;color:var(--ink-2)}
+.tag.obj{background:var(--ochre-soft);color:#75551b}
+
+/* ---------- TABLES ---------- */
+.tbl-wrap{overflow:auto;max-height:430px;border:1px solid var(--line);border-radius:3px;background:#fff;position:relative}
+table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px}
+.tbl thead th{position:sticky;top:0;z-index:2;background:#e5e9dd;text-align:left;padding:7px 10px;font-family:var(--ui);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:#3d4a42;font-weight:700;border-bottom:1px solid var(--line-2);white-space:nowrap}
+.tbl tbody td{padding:6px 10px;border-bottom:1px solid #eaede4;vertical-align:top;color:var(--ink-2)}
+.tbl tbody tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover td{background:#f4f6ef}
+.tbl td.n,.tbl th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl td.clip{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl .rowbad td{background:var(--rust-soft)}
+.tbl-wrap.sm{max-height:260px}
+
+/* ---------- DROPZONE ---------- */
+.drop{display:block;border:1.5px dashed var(--line-2);border-radius:4px;background:#f6f8f1;padding:26px 20px;text-align:center;transition:.15s;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--teal);background:#edf2e9}
+.drop .ic{width:34px;height:34px;margin:0 auto 8px;color:var(--teal);opacity:.8}
+.drop b{display:block;font-family:var(--display);font-size:16px;margin-bottom:3px}
+.drop span{font-size:12px;color:var(--muted)}
+.drop input[type=file]{display:none}
+
+/* ---------- METRICS ---------- */
+.metric{padding:14px 16px;border:1px solid var(--line);border-radius:4px;background:var(--sheet);display:flex;flex-direction:column;gap:2px;min-width:0}
+.metric .k{font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.metric .v{font-family:var(--display);font-size:29px;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.metric .v small{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:0}
+.metric .d{font-size:11px;color:var(--muted)}
+.metric.accent{border-color:#bcd0c0;background:linear-gradient(180deg,#f4f8f1,#fdfefb)}
+.metric.warn{border-color:#e0c795;background:linear-gradient(180deg,#fbf5e7,#fffdf8)}
+
+/* ---------- CHARTS ---------- */
+.chart{width:100%;display:block}
+.chart-box{background:#fff;border:1px solid var(--line);border-radius:3px;padding:8px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+/* ---------- CONFUSION ---------- */
+.cm{border-collapse:collapse;font-size:12px;width:100%}
+.cm td,.cm th{border:1px solid var(--line);padding:9px 8px;text-align:center}
+.cm th{background:#e9ece2;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#3d4a42;font-weight:700}
+.cm th.corner{background:transparent;border:0}
+.cm td.val{font-family:var(--mono);font-size:19px;font-variant-numeric:tabular-nums;width:44%}
+.cm td.tn{background:var(--green-soft);color:#2c5637}
+.cm td.tp{background:#dfece0;color:#25502f}
+.cm td.fp{background:var(--ochre-soft);color:#7a5616}
+.cm td.fn{background:var(--rust-soft);color:#8a3722}
+.cm td.lab{font-size:10px;text-transform:uppercase;letter-spacing:.08em;background:#f4f6ee;color:var(--muted);font-weight:600}
+.cm td small{display:block;font-family:var(--ui);font-size:9.5px;letter-spacing:.04em;opacity:.75;margin-top:2px}
+
+/* ---------- STEPS / PROTOCOL ---------- */
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--sheet)}
+.step{position:relative;padding:14px 15px 15px;border-right:1px solid var(--line)}
+.step:last-child{border-right:0}
+.step .n{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.08em}
+.step h4{font-family:var(--display);font-size:15px;margin:3px 0 3px}
+.step p{font-size:11.5px;color:var(--muted);margin:0;line-height:1.45}
+.step .st{margin-top:9px;display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.step.done{background:#f2f6ef}
+.step.done .st{color:var(--green)}
+.step.cur{background:linear-gradient(180deg,#eef5ea,#f8faf4)}
+.step.cur .st{color:var(--ochre)}
+.step.cur::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--ochre)}
+
+/* ---------- RESULT / PREDICTION ---------- */
+.result{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:22px;align-items:start}
+.result-main{min-width:0}
+.result-value{display:flex;align-items:baseline;gap:10px;margin:2px 0 10px}
+.result-value b{font-family:var(--display);font-size:56px;line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.result-value span{font-size:14px;color:var(--muted)}
+.verdict{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:3px;font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;border:1px solid}
+.verdict.low{background:var(--green-soft);border-color:#a9c3ac;color:#2c5637}
+.verdict.mid{background:var(--ochre-soft);border-color:#ddc28d;color:#75551b}
+.verdict.high{background:#f8ebdf;border-color:#e0b896;color:#8a5320}
+.verdict.crit{background:var(--rust-soft);border-color:#d8a797;color:#8a3722}
+.result-side{border-left:1px solid var(--line);padding-left:20px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dotted var(--line);font-size:12px}
+.kv:last-child{border-bottom:0}
+.kv span{color:var(--muted)}
+.kv b{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+.gauge{position:relative;margin:6px 0 2px}
+
+.case{border-left:2px solid var(--line-2);padding:5px 0 5px 10px;margin-bottom:8px}
+.case.hit{border-left-color:var(--rust)}
+.case .cs{font-size:11.5px;color:var(--ink-2);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.case .cm-2{display:flex;gap:10px;font-size:10.5px;color:var(--muted);margin-top:3px;flex-wrap:wrap}
+.case .cm-2 b{font-family:var(--mono);color:var(--ink)}
+
+/* ---------- MANUAL ---------- */
+.man{display:grid;grid-template-columns:216px minmax(0,1fr);gap:34px;align-items:start}
+.man-nav{position:sticky;top:70px}
+.man-nav .lbl{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:8px}
+.man-nav a{display:block;padding:5px 0 5px 10px;font-size:12.5px;color:var(--ink-2);text-decoration:none;border-left:2px solid var(--line);line-height:1.4}
+.man-nav a:hover{color:var(--teal);border-left-color:var(--line-2)}
+.man-nav a.on{color:var(--teal);border-left-color:var(--ochre);font-weight:600}
+.man-body{min-width:0;max-width:82ch}
+.man-body h3{font-size:22px;margin:34px 0 10px;padding-top:6px}
+.man-body h3:first-child{margin-top:0}
+.man-body h4{font-family:var(--ui);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);margin:22px 0 7px}
+.man-body p,.man-body li{font-size:13.8px;line-height:1.65;color:var(--ink-2)}
+.man-body ul,.man-body ol{padding-left:20px;margin:8px 0 14px}
+.man-body li{margin-bottom:5px}
+.man-body table{width:100%;border-collapse:collapse;font-size:12.5px;margin:12px 0 18px}
+.man-body th{background:#e9ece2;text-align:left;padding:7px 10px;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line)}
+.man-body td{padding:7px 10px;border:1px solid var(--line);vertical-align:top;color:var(--ink-2)}
+.man-body blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--ochre);background:var(--ochre-soft);font-size:13px;color:#5c4413}
+.man-body blockquote p:last-child{margin:0}
+.callout{border:1px solid var(--line);background:#f5f7f0;border-left:3px solid var(--teal);padding:12px 15px;border-radius:0 3px 3px 0;margin:14px 0;font-size:13px}
+.callout b{color:var(--teal)}
+.callout.warn{border-left-color:var(--ochre);background:var(--ochre-soft)}
+.callout.warn b{color:#75551b}
+.formula{font-family:var(--mono);font-size:12.5px;background:#fff;border:1px solid var(--line);padding:12px 14px;border-radius:3px;margin:10px 0;overflow-x:auto;line-height:1.9;color:var(--ink-2)}
+
+/* ---------- MISC ---------- */
+.empty{padding:34px 18px;text-align:center;color:var(--muted)}
+.empty .ic{width:30px;height:30px;margin:0 auto 8px;opacity:.5}
+.empty b{display:block;font-family:var(--display);font-size:16px;color:var(--ink-2);margin-bottom:3px}
+.empty p{font-size:12px;margin:0 auto;max-width:44ch}
+.list-reset{list-style:none;padding:0;margin:0}
+.foot{border-top:1px solid var(--line);margin-top:40px;padding-top:16px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.toast{position:fixed;right:20px;bottom:20px;z-index:200;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+.toast div{background:var(--teal-deep);color:#f2f6ee;padding:10px 14px;border-radius:3px;font-size:12.5px;box-shadow:0 8px 24px -8px rgba(0,0,0,.4);max-width:340px;animation:tin .25s ease-out;border-left:3px solid var(--ochre)}
+.toast div.err{background:#7a2d1d;border-left-color:#e0a48f}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.spin{width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.bar{height:6px;background:#e2e7da;border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--teal);border-radius:3px;transition:width .25s}
+.bar.ochre i{background:var(--ochre)}
+.progress-lab{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:5px;font-family:var(--mono)}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 14px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;font-family:var(--ui)}
+.tabs button.on{color:var(--teal);border-bottom-color:var(--teal)}
+.tabs button:hover{color:var(--ink)}
+.badge-order{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--teal);color:#fff;font-family:var(--mono);font-size:10px;margin-right:7px;vertical-align:1px}
+.muted{color:var(--muted)}
+.nowrap{white-space:nowrap}
+.right{text-align:right}
+.smallcaps{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+details{border-bottom:1px solid var(--line);padding:10px 0}
+details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--ink-2);list-style:none;display:flex;align-items:center;gap:8px}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"+";font-family:var(--mono);color:var(--teal);font-weight:700;width:12px}
+details[open] summary::before{content:"–"}
+details .dbody{font-size:13px;color:var(--ink-2);padding:8px 0 2px 20px;line-height:1.6}
+
+@media (max-width:1180px){
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .result{grid-template-columns:1fr}
+  .result-side{border-left:0;border-top:1px solid var(--line);padding-left:0;padding-top:14px}
+}
+@media (max-width:1040px){
+  .app{grid-template-columns:1fr}
+  .rail{position:sticky;top:0;height:auto;flex-direction:row;align-items:center;overflow:visible;border-bottom:1px solid #1c2b25}
+  .rail-topo{display:none}
+  .rail-head{padding:10px 14px;border-bottom:0;flex:0 0 auto}
+  .brand-sub{display:none}
+  .rail-nav{flex-direction:row;padding:0;gap:0;overflow-x:auto;flex:1}
+  .rail-nav a{padding:14px 12px;border-left:0;border-bottom:2px solid transparent;white-space:nowrap}
+  .rail-nav a .num{display:none}
+  .rail-nav a.active{border-bottom-color:var(--ochre)}
+  .rail-nav .lbl{display:none}
+  .rail-foot{display:none}
+  .topbar{padding:10px 16px;flex-wrap:wrap}
+  .sheet{padding:22px 16px 70px}
+  .g2,.g3,.g-2-1,.g-1-2,.g4{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr 1fr}
+  .man{grid-template-columns:1fr}
+  .man-nav{position:static;display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+  .man-nav .lbl{display:none}
+  .man-nav a{border-left:0;border-bottom:2px solid var(--line);white-space:nowrap;padding:6px 8px}
+  .man-nav a.on{border-bottom-color:var(--ochre)}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<aside class="rail">
+  <svg class="rail-topo" viewBox="0 0 254 900" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-20,120 C60,150 90,90 150,110 S230,60 280,90"/>
+    <path d="M-20,150 C60,180 95,120 155,140 S235,90 285,120"/>
+    <path class="hi" d="M-20,178 C65,210 100,150 160,168 S240,120 290,150"/>
+    <path d="M-20,206 C70,238 105,180 165,196 S245,150 295,178"/>
+    <path d="M-20,640 C60,670 95,610 155,630 S235,580 285,610"/>
+    <path d="M-20,668 C65,698 100,638 160,656 S240,606 290,636"/>
+    <path class="hi" d="M-20,700 C70,730 105,672 165,690 S245,640 295,670"/>
+    <path d="M-20,732 C75,762 110,704 170,722 S250,672 300,702"/>
+    <path d="M-20,760 C80,790 115,732 175,750 S255,700 305,730"/>
+  </svg>
+  <div class="rail-head">
+    <a class="brand" href="#panel" data-go="panel">
+      <span class="brand-glyph" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#c99a3f" stroke-width="1.4"><circle cx="5" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="19" cy="17" r="2"/><path d="M7 7l3 4M7 17l3-4M14 11l3-3M14 13l3 3" stroke-opacity=".8"/></svg>
+      </span>
+      <span>
+        <span class="brand-name">PRANA</span>
+        <span class="brand-sub">Predicción de retrasos</span>
+      </span>
+    </a>
+  </div>
+  <nav class="rail-nav" aria-label="Navegación principal">
+    <div class="lbl">Flujo de trabajo</div>
+    <a href="#panel" data-go="panel" class="active"><span class="num">01</span> Panel de control</a>
+    <a href="#datos" data-go="datos"><span class="num">02</span> Datos de entrenamiento</a>
+    <a href="#entrenamiento" data-go="entrenamiento"><span class="num">03</span> Entrenamiento</a>
+    <a href="#prediccion" data-go="prediccion"><span class="num">04</span> Predicción</a>
+    <div class="lbl">Referencia</div>
+    <a href="#manual" data-go="manual"><span class="num">05</span> Manual de uso</a>
+    <a href="#acerca" data-go="acerca"><span class="num">06</span> Modelo y método</a>
+  </nav>
+  <div class="rail-foot">
+    <div class="rail-status"><i class="dot" id="railDot"></i><span id="railStatus">Datos sin cargar</span></div>
+    <div class="rail-status"><i class="dot" id="railDot2"></i><span id="railStatus2">Modelo sin entrenar</span></div>
+    <div class="uni">UNSCH · Escuela de Posgrado<br>Maestría en Ingeniería Civil<br>Ayacucho, 2026</div>
+  </div>
+</aside>
+
+<main>
+  <div class="topbar">
+    <div class="crumb"><span>PRANA</span><span class="sep">/</span><b id="crumbNow">Panel de control</b></div>
+    <div class="topbar-right">
+      <span class="chip idle" id="chipRows"><b>0</b> registros</span>
+      <span class="chip idle" id="chipModel">modelo sin entrenar</span>
+      <button class="btn ghost sm" data-go="datos" id="btnTopLoad" type="button">Cargar Excel</button>
+      <button class="btn sm" id="btnTemplateTop" type="button">Plantilla</button>
+    </div>
+  </div>
+
+  <!-- ============ PANEL ============ -->
+  <section class="sheet" id="panel">
+    <div class="hero">
+      <div class="kicker">Universidad Nacional de San Cristóbal de Huamanga · Tesis de maestría</div>
+      <h1 class="title">Predecir el retraso antes de que ocurra.</h1>
+      <p class="lead">PRANA convierte el historial de proyectos de construcción pública de Ayacucho en un modelo de red neuronal artificial capaz de estimar el porcentaje de retraso esperado de una obra nueva, a partir de su tipo de infraestructura, los factores de desempeño asociados y la actividad donde se concentra la ejecución.</p>
+      <div class="hero-actions">
+        <button class="btn" data-go="datos" type="button">Cargar datos de entrenamiento</button>
+        <button class="btn ghost" data-go="entrenamiento" type="button">Entrenar el modelo</button>
+        <button class="btn ghost" data-go="manual" type="button">Abrir el manual</button>
+      </div>
+      <div class="hero-meta">
+        <span class="chip"><b id="heroN">12</b> registros en la base de trabajo</span>
+        <span class="chip">7 variables del registro</span>
+        <span class="chip">Red neuronal · clasificación y magnitud</span>
+        <span class="chip">Datos procesados en su navegador</span>
+      </div>
+    </div>
+
+    <div class="rule-wrap">
+      <div class="rule-cap"><span>Regla de retraso · escala de referencia 0–35 %</span><span class="mono" id="ruleCapObs">12 observaciones históricas</span></div>
+      <svg class="rule" id="heroRule" viewBox="0 0 1000 62" role="img" aria-label="Distribución de los porcentajes de retraso observados en los proyectos de referencia"></svg>
+    </div>
+
+    <div class="steps" style="margin:26px 0 26px">
+      <div class="step cur" id="step1"><div class="n">Paso 01</div><h4>Cargar registros</h4><p>Excel con proyectos ejecutados y su porcentaje de retraso.</p><div class="st"><i class="dot" id="dotStep1"></i><span id="stStep1">pendiente</span></div></div>
+      <div class="step" id="step2"><div class="n">Paso 02</div><h4>Verificar datos</h4><p>Revisión de campos vacíos, valores atípicos y categorías.</p><div class="st"><i class="dot" id="dotStep2"></i><span id="stStep2">pendiente</span></div></div>
+      <div class="step" id="step3"><div class="n">Paso 03</div><h4>Entrenar la red</h4><p>Aprendizaje supervisado con partición train / validación / prueba.</p><div class="st"><i class="dot" id="dotStep3"></i><span id="stStep3">pendiente</span></div></div>
+      <div class="step" id="step4"><div class="n">Paso 04</div><h4>Predecir</h4><p>Estimación del retraso de un proyecto no incluido en el historial.</p><div class="st"><i class="dot" id="dotStep4"></i><span id="stStep4">pendiente</span></div></div>
+    </div>
+
+    <div class="grid g-2-1">
+      <div class="panel">
+        <div class="panel-h"><h3>Estado del estudio</h3><span class="hint" id="panelHint">Sin datos cargados</span></div>
+        <div class="panel-b">
+          <div class="grid g4" style="gap:10px">
+            <div class="metric"><span class="k">Registros</span><span class="v" id="mRows">0</span><span class="d">casos en la base</span></div>
+            <div class="metric"><span class="k">Retraso medio</span><span class="v" id="mMean">—<small> %</small></span><span class="d">de la muestra</span></div>
+            <div class="metric"><span class="k">Con retraso</span><span class="v" id="mPos">—</span><span class="d">sobre el umbral</span></div>
+            <div class="metric"><span class="k">Error del modelo</span><span class="v" id="mMae">—<small> pp</small></span><span class="d">MAE en prueba</span></div>
+          </div>
+          <div style="margin-top:16px" class="grid g2">
+            <div>
+              <h4 class="sub4">Ocupación de la base</h4>
+              <div id="fillBars" class="stack" style="gap:7px">
+                <div><div class="progress-lab"><span>Tipo de infraestructura</span><span id="fb1">0%</span></div><div class="bar"><i id="fb1i" style="width:0"></i></div></div>
+                <div><div class="progress-lab"><span>Factor de desempeño</span><span id="fb2">0%</span></div><div class="bar"><i id="fb2i" style="width:0"></i></div></div>
+                <div><div class="progress-lab"><span>Actividad</span><span id="fb3">0%</span></div><div class="bar"><i id="fb3i" style="width:0"></i></div></div>
+              </div>
+            </div>
+            <div>
+              <h4 class="sub4">Últimos registros cargados</h4>
+              <div id="panelRecent" class="txt-sm">Aún no se ha cargado ningún archivo.</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel-f" id="panelFoot">La plataforma parte con los 12 proyectos de referencia del estudio. Puede reemplazarlos por su propia base ampliada en la sección «Datos».</div>
+      </div>
+
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-h"><h3>Objetivos que cubre</h3></div>
+          <div class="panel-b" style="padding:10px 16px 14px">
+            <div class="txt-sm" style="display:flex;gap:8px;margin-bottom:9px"><span class="tag obj">OE1</span><span>Identifica los factores asociados al retraso mediante importancia por permutación.</span></div>
+            <div class="txt-sm" style="display:flex;gap:8px;margin-bottom:9px"><span class="tag obj">OE2</span><span>Desarrolla y valida la red neuronal con partición de datos y parada temprana.</span></div>
+            <div class="txt-sm" style="display:flex;gap:8px"><span class="tag obj">OE3</span><span>Evalúa el desempeño con accuracy, precisión, recall, F1, AUC-ROC y MAE.</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h3>Atajos</h3></div>
+          <div class="panel-b" style="padding:8px 16px 12px">
+            <button class="linkbtn" style="display:block;margin-bottom:7px" data-demo="1">Cargar base de demostración (240 casos sintéticos)</button>
+            <button class="linkbtn" style="display:block;margin-bottom:7px" data-go="datos">Descargar plantilla de carga</button>
+            <button class="linkbtn" style="display:block" data-go="manual">Leer el protocolo de la tesis</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot"><span>PRANA · v1.0 · Plataforma de investigación aplicada</span><span>Los cálculos se ejecutan íntegramente en el navegador; ningún dato se envía a servidores externos.</span></div>
+  </section>
+
+  <!-- ============ DATOS ============ -->
+  <section class="sheet" id="datos" hidden>
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Paso 02 · Base de datos</div>
+        <h2>Datos de entrenamiento</h2>
+        <p class="lead">Cargue el registro histórico de proyectos. La plataforma reconoce las columnas del formato del estudio y admite columnas adicionales como monto, plazo o avance.</p>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn ghost sm" id="btnDemo" type="button">Base de demostración</button>
+      <button class="btn ghost sm" id="btnTemplate" type="button">Descargar plantilla .xlsx</button>
+    </div>
+
+    <div class="grid g-1-2" style="margin-bottom:16px">
+      <div class="panel">
+        <div class="panel-h"><h3>Cargar archivo</h3></div>
+        <div class="panel-b">
+          <label class="drop" id="drop">
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.txt,.tsv">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            <b>Arrastre su archivo o haga clic</b>
+            <span>Excel (.xlsx) o CSV · hasta 20 000 filas</span>
+          </label>
+          <div class="row" style="margin-top:12px">
+            <button class="btn ghost sm" id="btnPasteToggle" type="button">Pegar datos</button>
+            <button class="btn ghost sm" id="btnClearData" type="button">Vaciar base</button>
+          </div>
+          <div id="pasteBox" hidden style="margin-top:12px">
+            <label class="field"><span>Pegue filas copiadas de Excel (con encabezados)</span>
+              <textarea id="pasteArea" rows="6" placeholder="N°&#9;CUI&#9;PROYECTO DE INVERSIÓN&#9;TIPO DE INFRAESTRUCTURA&#9;FACTOR DE DESEMPEÑO&#9;ACTIVIDAD&#9;% DE RETRASO"></textarea>
+            </label>
+            <button class="btn sm" id="btnPasteLoad" type="button" style="margin-top:8px">Procesar texto pegado</button>
+          </div>
+          <div class="callout" style="margin:14px 0 0;font-size:12px"><b>Formato mínimo:</b> una fila por proyecto, con las columnas <span class="mono">PROYECTO DE INVERSIÓN</span>, <span class="mono">TIPO DE INFRAESTRUCTURA</span>, <span class="mono">FACTOR DE DESEMPEÑO</span>, <span class="mono">ACTIVIDAD</span> y <span class="mono">% DE RETRASO</span>. Los nombres deben coincidir con la plantilla.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-h"><h3>Resumen de la base</h3><span class="hint" id="dataFileName">— sin archivo —</span></div>
+        <div class="panel-b">
+          <div class="grid g4" style="gap:10px">
+            <div class="metric"><span class="k">Registros</span><span class="v" id="dRows">0</span><span class="d">filas válidas</span></div>
+            <div class="metric"><span class="k">Columnas</span><span class="v" id="dCols">0</span><span class="d">detectadas</span></div>
+            <div class="metric"><span class="k">Retraso medio</span><span class="v" id="dMean">—<small> %</small></span><span class="d">μ de la muestra</span></div>
+            <div class="metric"><span class="k">Desv. estándar</span><span class="v" id="dSd">—<small> %</small></span><span class="d">σ de la muestra</span></div>
+          </div>
+          <div class="grid g2" style="margin-top:14px">
+            <div>
+              <h4 class="sub4">Distribución por tipo</h4>
+              <div id="tipoBars" class="stack" style="gap:6px"></div>
+            </div>
+            <div>
+              <h4 class="sub4">Distribución por factor</h4>
+              <div id="factorBars" class="stack" style="gap:6px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-h"><h3>Configuración de variables</h3>
+        <span class="hint">La variable objetivo debe ser numérica; el resto se usa como entrada</span></div>
+      <div class="panel-b">
+        <div class="grid g3" style="align-items:start">
+          <label class="field"><span>Variable objetivo (Y)</span>
+            <select id="selTarget"></select>
+            <span class="help">Porcentaje de retraso del proyecto, en %.</span>
+          </label>
+          <label class="field"><span>Identificador del caso</span>
+            <select id="selId"></select>
+            <span class="help">Se usa solo para etiquetar filas y casos comparables.</span>
+          </label>
+          <label class="field"><span>Registros a excluir</span>
+            <select id="selFilter"></select>
+            <span class="help">Filtro opcional sobre una columna categórica.</span>
+          </label>
+        </div>
+        <div style="margin-top:14px">
+          <div class="row" style="justify-content:space-between;align-items:baseline">
+            <h4 class="sub4" style="margin:0">Variables de entrada (X)</h4>
+            <div class="row tight">
+              <button class="linkbtn" id="btnFeatAll" type="button">Todas</button>
+              <span class="muted" style="font-size:11px">·</span>
+              <button class="linkbtn" id="btnFeatNone" type="button">Ninguna</button>
+            </div>
+          </div>
+          <div id="featList" class="grid g3" style="margin-top:8px;gap:2px 16px"></div>
+        </div>
+      </div>
+      <div class="panel-f">Las columnas categóricas se codifican en variables indicadoras (one-hot); las numéricas se estandarizan. Las columnas de texto libre con muchos valores únicos se excluyen automáticamente para evitar sobreajuste.</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><h3>Vista previa e integridad</h3>
+        <span class="hint" id="qualityHint">Cargue datos para evaluar la calidad</span>
+        <div class="row tight" style="margin-left:auto">
+          <input type="search" id="tblSearch" placeholder="Filtrar filas…" style="width:150px;padding:5px 8px;font-size:12px">
+        </div>
+      </div>
+      <div class="panel-b tight">
+        <div class="tbl-wrap" id="previewWrap">
+          <div class="empty"><b>Sin registros</b><p>Cargue un Excel o use la base de demostración para ver la tabla.</p></div>
+        </div>
+      </div>
+      <div class="panel-f"><span id="previewFoot">0 filas mostradas</span></div>
+    </div>
+  </section>
+
+  <!-- ============ ENTRENAMIENTO ============ -->
+  <section class="sheet" id="entrenamiento" hidden>
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Paso 03 · Aprendizaje supervisado</div>
+        <h2>Entrenamiento de la red</h2>
+        <p class="lead">Configure la arquitectura y entrene el perceptrón multicapa. El proceso reporta la curva de aprendizaje, la matriz de confusión y las métricas de validación sobre datos no vistos.</p>
+      </div>
+      <div class="spacer"></div>
+      <span class="chip" id="trainStatusChip">en espera de datos</span>
+    </div>
+
+    <div class="grid g-1-2" style="align-items:start">
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-h"><h3>Arquitectura y parámetros</h3></div>
+          <div class="panel-b">
+            <div class="grid g2" style="gap:12px">
+              <label class="field"><span>Capa oculta 1</span><select id="h1"><option>4</option><option>6</option><option selected>8</option><option>12</option><option>16</option><option>24</option></select></label>
+              <label class="field"><span>Capa oculta 2</span><select id="h2"><option value="0">sin segunda capa</option><option>4</option><option>6</option><option selected>8</option><option>12</option><option>16</option></select></label>
+              <label class="field"><span>Función de activación</span><select id="act"><option value="relu" selected>ReLU</option><option value="tanh">Tanh</option><option value="sigmoid">Sigmoide</option></select></label>
+              <label class="field"><span>Épocas máximas</span><select id="epochs"><option>100</option><option>200</option><option selected>400</option><option>800</option><option>1500</option></select></label>
+              <label class="field"><span>Tasa de aprendizaje</span><select id="lr"><option value="0.0005">0.0005</option><option value="0.001">0.001</option><option value="0.005" selected>0.005</option><option value="0.01">0.01</option><option value="0.05">0.05</option></select></label>
+              <label class="field"><span>Tamaño de lote</span><select id="batch"><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label>
+              <label class="field"><span>Regularización L2</span><select id="l2"><option value="0">0</option><option value="0.0001">0.0001</option><option value="0.001" selected>0.001</option><option value="0.01">0.01</option></select></label>
+              <label class="field"><span>Semilla aleatoria</span><input type="number" id="seed" value="42" min="1" max="99999"></label>
+            </div>
+            <div style="margin-top:12px">
+              <label class="field"><span>Partición de los datos</span>
+                <div class="seg" id="segSplit">
+                  <button type="button" data-split="60,20,20">60 / 20 / 20</button>
+                  <button type="button" data-split="70,15,15" class="on">70 / 15 / 15</button>
+                  <button type="button" data-split="80,10,10">80 / 10 / 10</button>
+                </div>
+                <span class="help">Entrenamiento / validación / prueba.</span>
+              </label>
+            </div>
+            <div style="margin-top:14px">
+              <label class="check"><input type="checkbox" id="earlyStop" checked><span>Parada temprana (paciencia 40 épocas) y restauración de los mejores pesos</span></label>
+              <label class="check"><input type="checkbox" id="stratify" checked><span>Partición estratificada por clase de retraso</span></label>
+            </div>
+          </div>
+          <div class="panel-f">
+            <div class="row" style="justify-content:space-between">
+              <span id="archInfo" class="mono" style="font-size:11px">arquitectura: —</span>
+              <button class="btn" id="btnTrain" type="button">Entrenar red</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h3>Umbral de decisión</h3><span class="hint">define cuándo un retraso se considera significativo</span></div>
+          <div class="panel-b">
+            <div class="row" style="align-items:center;gap:14px">
+              <input type="range" id="thr" min="0" max="30" step="0.5" value="5" style="flex:1">
+              <span class="mono" id="thrVal" style="min-width:52px;text-align:right;font-size:15px">5.0 %</span>
+            </div>
+            <p class="txt-sm" style="margin:10px 0 0">Un proyecto se clasifica como «con retraso» cuando su porcentaje de retraso observado o estimado alcanza este umbral. Cambiarlo recalcula las métricas de clasificación sin reentrenar.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h3>Progreso</h3><span class="hint mono" id="progHint">—</span></div>
+          <div class="panel-b">
+            <div class="progress-lab"><span id="progLabel">Sin iniciar</span><span id="progPct">0 %</span></div>
+            <div class="bar"><i id="progBar" style="width:0"></i></div>
+            <div class="grid g3" style="margin-top:14px;gap:10px">
+              <div class="metric"><span class="k">Época</span><span class="v" id="curEpoch" style="font-size:22px">0</span><span class="d" id="curEpochOf">de 0</span></div>
+              <div class="metric"><span class="k">Pérdida train</span><span class="v" id="curLoss" style="font-size:22px">—</span><span class="d">MSE normalizado</span></div>
+              <div class="metric"><span class="k">Pérdida validación</span><span class="v" id="curVal" style="font-size:22px">—</span><span class="d">MSE normalizado</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-h"><h3>Curva de aprendizaje</h3>
+            <div class="legend" style="margin:0 0 0 auto">
+              <span><i style="background:#14514a"></i>entrenamiento</span>
+              <span><i style="background:#b8862b"></i>validación</span>
+            </div>
+          </div>
+          <div class="panel-b tight">
+            <canvas class="chart" id="lossChart" height="230" aria-label="Curva de pérdida por época"></canvas>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="panel">
+            <div class="panel-h"><h3>Matriz de confusión</h3><span class="hint" id="cmHint">conjunto de prueba</span></div>
+            <div class="panel-b" style="padding:12px">
+              <table class="cm" id="cmTable">
+                <tr><th class="corner"></th><th>Pred. sin retraso</th><th>Pred. con retraso</th></tr>
+                <tr><th>Real sin retraso</th><td class="val tn" id="cmTN">–</td><td class="val fp" id="cmFP">–</td></tr>
+                <tr><th>Real con retraso</th><td class="val fn" id="cmFN">–</td><td class="val tp" id="cmTP">–</td></tr>
+              </table>
+              <div class="legend"><span><i style="background:#dfece0"></i>acierto</span><span><i style="background:#f7e8e2"></i>error crítico (falso negativo)</span></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-h"><h3>Curva ROC</h3><span class="hint mono" id="aucHint">AUC —</span></div>
+            <div class="panel-b tight">
+              <canvas class="chart" id="rocChart" height="196" aria-label="Curva ROC del modelo"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g4" style="margin-top:16px">
+      <div class="metric accent"><span class="k">Accuracy</span><span class="v" id="metAcc">—</span><span class="d">aciertos totales</span></div>
+      <div class="metric accent"><span class="k">Precisión</span><span class="v" id="metPre">—</span><span class="d">de los alertados, cuántos se retrasan</span></div>
+      <div class="metric accent"><span class="k">Recall</span><span class="v" id="metRec">—</span><span class="d">retrasos realmente detectados</span></div>
+      <div class="metric accent"><span class="k">F1-score</span><span class="v" id="metF1">—</span><span class="d">equilibrio precisión/recall</span></div>
+    </div>
+    <div class="grid g4" style="margin-top:10px">
+      <div class="metric"><span class="k">AUC-ROC</span><span class="v" id="metAuc">—</span><span class="d">capacidad de discriminación</span></div>
+      <div class="metric"><span class="k">MAE</span><span class="v" id="metMae2">—<small> pp</small></span><span class="d">error absoluto medio en %</span></div>
+      <div class="metric"><span class="k">RMSE</span><span class="v" id="metRmse">—<small> pp</small></span><span class="d">error cuadrático medio</span></div>
+      <div class="metric"><span class="k">R²</span><span class="v" id="metR2">—</span><span class="d">varianza explicada</span></div>
+    </div>
+
+    <div class="grid g-1-2" style="margin-top:16px;align-items:start">
+      <div class="panel">
+        <div class="panel-h"><h3>Importancia de variables</h3><span class="hint">OE1 · permutación</span></div>
+        <div class="panel-b tight">
+          <div id="impChart" style="min-height:180px"><div class="empty" style="padding:24px 10px"><b>Sin resultados</b><p>Entrene el modelo para estimar la contribución de cada variable.</p></div></div>
+        </div>
+        <div class="panel-f">Aumento del error (MAE) al permutar aleatoriamente cada variable en el conjunto de prueba. Valores altos indican mayor asociación con el retraso.</div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h3>Ficha del experimento</h3>
+          <div class="row tight" style="margin-left:auto">
+            <button class="btn ghost xs" id="btnExportJson" type="button">JSON</button>
+            <button class="btn ghost xs" id="btnExportCsv" type="button">CSV</button>
+          </div>
+        </div>
+        <div class="panel-b" style="padding:0">
+          <div class="tbl-wrap sm" style="border:0;border-radius:0;max-height:300px">
+            <table class="tbl" id="expTable"><thead><tr><th>Parámetro</th><th>Valor</th></tr></thead><tbody>
+              <tr><td>Arquitectura</td><td id="xArch" class="mono">—</td></tr>
+              <tr><td>Entradas codificadas</td><td id="xFeat" class="mono">—</td></tr>
+              <tr><td>Registros usados</td><td id="xRows" class="mono">—</td></tr>
+              <tr><td>Partición</td><td id="xSplit" class="mono">—</td></tr>
+              <tr><td>Épocas ejecutadas</td><td id="xEpochs" class="mono">—</td></tr>
+              <tr><td>Mejor época</td><td id="xBest" class="mono">—</td></tr>
+              <tr><td>Semilla</td><td id="xSeed" class="mono">—</td></tr>
+              <tr><td>Tiempo de cómputo</td><td id="xTime" class="mono">—</td></tr>
+            </tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PREDICCION ============ -->
+  <section class="sheet" id="prediccion" hidden>
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Paso 04 · Aplicación del modelo</div>
+        <h2>Predicción de un proyecto nuevo</h2>
+        <p class="lead">Describa un proyecto que no forma parte del historial de entrenamiento. La red estima su porcentaje de retraso y la probabilidad de superar el umbral definido.</p>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn ghost sm" id="btnBatch" type="button">Predicción masiva</button>
+      <button class="btn ghost sm" id="btnResetForm" type="button">Limpiar formulario</button>
+    </div>
+
+    <div id="predLocked" class="panel" style="padding:0">
+      <div class="empty" style="padding:46px 24px">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" style="width:34px;height:34px"><rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <b>El modelo aún no está entrenado</b>
+        <p>La predicción se habilita cuando la red ha aprendido de los datos históricos. Cargue la base y ejecute el entrenamiento para continuar.</p>
+        <div class="row" style="justify-content:center;margin-top:14px">
+          <button class="btn sm" data-go="datos" type="button">Cargar datos</button>
+          <button class="btn ghost sm" data-go="entrenamiento" type="button">Ir a entrenamiento</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="predWorkspace" hidden>
+      <div class="grid g-1-2" style="align-items:start">
+        <div class="panel">
+          <div class="panel-h"><h3>Datos del proyecto a evaluar</h3><span class="hint">campos exigidos por el modelo</span></div>
+          <div class="panel-b">
+            <form id="predForm" autocomplete="off">
+              <div id="predFields" class="stack" style="gap:12px"></div>
+              <div class="row" style="margin-top:16px;gap:8px">
+                <button class="btn" id="btnPredict" type="submit">Estimar retraso</button>
+                <button class="btn ghost" type="button" id="btnPredExample">Cargar ejemplo</button>
+              </div>
+            </form>
+          </div>
+          <div class="panel-f">Los valores deben expresarse en las mismas unidades y con la misma redacción que la base de entrenamiento (por ejemplo <span class="mono">infraestructura educativa</span>).</div>
+        </div>
+
+        <div class="stack">
+          <div class="panel" id="predResultPanel">
+            <div class="panel-h"><h3>Resultado de la estimación</h3><span class="hint mono" id="predStamp">—</span></div>
+            <div class="panel-b">
+              <div class="empty" style="padding:22px 10px"><b>Sin estimación</b><p>Complete los datos del proyecto y presione «Estimar retraso».</p></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-h"><h3>Casos históricos comparables</h3><span class="hint">similitud de perfil</span></div>
+            <div class="panel-b" id="similarBox" style="padding:14px 16px">
+              <div class="txt-sm">Se muestran los cinco proyectos del historial con un perfil más próximo al evaluado, con su retraso realmente registrado.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="batchPanel" hidden style="margin-top:16px">
+        <div class="panel-h"><h3>Predicción masiva</h3><span class="hint">cargue un Excel con las mismas columnas de entrada</span>
+          <div class="row tight" style="margin-left:auto">
+            <button class="btn ghost xs" id="btnBatchCsv" type="button">Descargar resultados</button>
+            <button class="btn ghost xs" id="btnBatchClose" type="button">Cerrar</button>
+          </div>
+        </div>
+        <div class="panel-b">
+          <div class="row">
+            <label class="drop" id="dropBatch" style="flex:1;padding:18px">
+              <input type="file" id="fileBatch" accept=".xlsx,.xls,.csv,.txt,.tsv">
+              <b style="font-size:14px">Cargue el archivo de proyectos a evaluar</b>
+              <span>Se agregan las columnas de retraso estimado, clasificación y riesgo</span>
+            </label>
+          </div>
+          <div class="tbl-wrap sm" id="batchWrap" style="margin-top:12px"><div class="empty" style="padding:20px"><b>Sin archivo</b><p>Los resultados aparecerán aquí.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MANUAL ============ -->
+  <section class="sheet" id="manual" hidden>
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Referencia · Manual del usuario</div>
+        <h2>Manual de la plataforma</h2>
+        <p class="lead">Guía completa para cargar la base, entrenar la red, interpretar los resultados y sustentar el modelo ante el jurado.</p>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn ghost sm" onclick="window.print()" type="button">Imprimir</button>
+    </div>
+
+    <div class="man">
+      <nav class="man-nav" aria-label="Índice del manual">
+        <div class="lbl">Contenido</div>
+        <a href="#m1" class="on">1. Qué es PRANA</a>
+        <a href="#m2">2. Formato del archivo</a>
+        <a href="#m3">3. Protocolo paso a paso</a>
+        <a href="#m4">4. El modelo neuronal</a>
+        <a href="#m5">5. Lectura de métricas</a>
+        <a href="#m6">6. Cómo predecir</a>
+        <a href="#m7">7. Trazabilidad y reporte</a>
+        <a href="#m8">8. Límites y ética</a>
+        <a href="#m9">9. Preguntas frecuentes</a>
+        <a href="#m10">10. Glosario</a>
+      </nav>
+
+      <div class="man-body" id="manBody">
+        <h3 id="m1">1. Qué es PRANA</h3>
+        <p>PRANA es la implementación operativa del modelo planteado en la tesis <em>«Modelo predictivo con redes neuronales artificiales para identificar tempranamente retrasos en proyectos de construcción pública en Ayacucho, 2026»</em>. Traduce el diseño metodológico del plan en una herramienta ejecutable: recibe el registro histórico de proyectos, entrena una red neuronal artificial y emite una estimación anticipada del retraso de una obra nueva.</p>
+        <p>La plataforma cubre los tres objetivos específicos del estudio:</p>
+        <table>
+          <tr><th>Objetivo</th><th>Dónde se resuelve en la plataforma</th></tr>
+          <tr><td><b>OE1.</b> Identificar los factores de desempeño asociados al retraso</td><td>Sección <b>Entrenamiento → Importancia de variables</b>, calculada por permutación sobre el conjunto de prueba; y el resumen descriptivo de la sección <b>Datos</b>.</td></tr>
+          <tr><td><b>OE2.</b> Desarrollar y validar el modelo de red neuronal</td><td>Sección <b>Entrenamiento</b>: arquitectura configurable, partición train/validación/prueba, parada temprana y restauración de mejores pesos.</td></tr>
+          <tr><td><b>OE3.</b> Evaluar el desempeño predictivo</td><td>Métricas de clasificación (accuracy, precisión, recall, F1, AUC-ROC, matriz de confusión) y de magnitud (MAE, RMSE, R²) sobre datos no vistos.</td></tr>
+        </table>
+        <div class="callout"><b>Principio de diseño.</b> Todo el procesamiento ocurre en el navegador. Los expedientes, valorizaciones y registros cargados no se transmiten ni se almacenan en servidores de terceros, lo que facilita el cumplimiento de los aspectos éticos y de confidencialidad declarados en el plan de tesis.</div>
+
+        <h3 id="m2">2. Formato del archivo</h3>
+        <p>La base se organiza como una tabla con una fila por proyecto. Las cinco columnas mínimas son las del registro original del estudio; las dos primeras son opcionales.</p>
+        <table>
+          <tr><th>Columna</th><th>Tipo</th><th>Uso</th><th>Obligatoria</th></tr>
+          <tr><td><span class="mono">N°</span></td><td>entero</td><td>correlativo del registro</td><td>no</td></tr>
+          <tr><td><span class="mono">CUI</span></td><td>texto</td><td>Código Único de Inversión; se usa para identificar el caso</td><td>no</td></tr>
+          <tr><td><span class="mono">PROYECTO DE INVERSIÓN</span></td><td>texto</td><td>denominación oficial; alimenta la etiqueta y los casos comparables</td><td>sí</td></tr>
+          <tr><td><span class="mono">TIPO DE INFRAESTRUCTURA</span></td><td>categórico</td><td>variable de entrada (one-hot)</td><td>sí</td></tr>
+          <tr><td><span class="mono">FACTOR DE DESEMPEÑO</span></td><td>categórico</td><td>variable de entrada (one-hot)</td><td>sí</td></tr>
+          <tr><td><span class="mono">ACTIVIDAD</span></td><td>categórico</td><td>variable de entrada (one-hot)</td><td>sí</td></tr>
+          <tr><td><span class="mono">% DE RETRASO</span></td><td>numérico</td><td><b>variable objetivo</b></td><td>sí</td></tr>
+        </table>
+        <h4>Columnas adicionales recomendadas</h4>
+        <p>Puede añadir columnas a la derecha de la tabla. La plataforma las detecta automáticamente: si son numéricas las estandariza, si son categóricas las codifica. Se sugiere incorporar las variables de la operacionalización de variables del plan:</p>
+        <ul>
+          <li><b>Programación:</b> <span class="mono">AVANCE_PROGRAMADO</span>, <span class="mono">AVANCE_EJECUTADO</span>, <span class="mono">DIAS_TRANSCURRIDOS</span>, <span class="mono">PLAZO_DIAS</span>.</li>
+          <li><b>Recursos:</b> disponibilidad de materiales, rendimiento de cuadrillas, número de frentes de trabajo.</li>
+          <li><b>Económica:</b> <span class="mono">MONTO_CONTRATO</span>, valorización programada y ejecutada, porcentaje de ejecución financiera.</li>
+          <li><b>Administrativa-contractual:</b> <span class="mono">AMPLIACIONES_PLAZO</span>, adicionales de obra, suspensiones, <span class="mono">MODALIDAD_CONTRATO</span>.</li>
+          <li><b>Contexto:</b> <span class="mono">PROVINCIA</span>, <span class="mono">DISTRITO</span>, altitud, temporada de ejecución.</li>
+        </ul>
+        <h4>Reglas que debe respetar el archivo</h4>
+        <ul>
+          <li>Los nombres de las columnas van en la primera fila, sin celdas combinadas ni títulos decorativos encima.</li>
+          <li>No incluya filas de subtotal, ni filas completamente vacías dentro de la tabla.</li>
+          <li>Escriba el porcentaje como número (<span class="mono">7.50</span>), sin el símbolo <span class="mono">%</span>. Se aceptan coma o punto decimal.</li>
+          <li>Use exactamente la misma redacción para una misma categoría. <span class="mono">Vial</span> y <span class="mono">vial</span> se unifican automáticamente, pero <span class="mono">infraestructura vial</span> e <span class="mono">vías</span> se consideran categorías distintas.</li>
+          <li>Verifique la ortografía de los encabezados: la plataforma reconoce el formato del estudio y también sinónimos habituales, pero un nombre desconocido se tratará como columna adicional.</li>
+        </ul>
+        <div class="callout warn"><b>Tamaño de la muestra.</b> Con menos de 30 registros por clase los resultados son inestables y sirven solo como verificación del procedimiento. Para la tesis, amplíe la base hasta el tamaño definido en la población y muestra del plan, e informe siempre el número de casos usado en el entrenamiento.</div>
+
+        <h3 id="m3">3. Protocolo paso a paso</h3>
+        <p>El recorrido reproduce la secuencia metodológica declarada en el plan (Figura 3): extracción, limpieza, codificación, normalización, partición, entrenamiento y evaluación.</p>
+        <h4>Paso 1 · Extraer y registrar</h4>
+        <p>Complete la ficha estructurada de extracción (Anexo 1) para cada proyecto: expediente técnico, cronograma valorizado, informes de avance y de supervisión, valorizaciones y resoluciones de ampliación. Consigne el porcentaje de retraso a la fecha de corte y registre la fuente documental para mantener la trazabilidad.</p>
+        <h4>Paso 2 · Cargar y verificar</h4>
+        <p>Ingrese a <b>Datos</b> y arrastre el archivo. Revise el resumen: número de filas válidas, columnas detectadas, media y desviación estándar del retraso, distribución por tipo de infraestructura y por factor. La tabla de vista previa marca en rojo las filas con problemas.</p>
+        <h4>Paso 3 · Configurar variables</h4>
+        <p>Confirme que la variable objetivo sea <span class="mono">% DE RETRASO</span> y revise la lista de variables de entrada. Excluya identificadores (N°, CUI), denominaciones libres del proyecto y cualquier columna que se conozca solo después de ocurrido el retraso: incluir información posterior al evento invalida la predicción temprana.</p>
+        <h4>Paso 4 · Entrenar</h4>
+        <p>Elija la arquitectura y los hiperparámetros. Para muestras pequeñas se recomienda una red compacta (8–12 neuronas por capa, una o dos capas ocultas), tasa de aprendizaje 0.005 y regularización L2 de 0.001. Ejecute el entrenamiento y observe la curva: la pérdida de validación debe descender y estabilizarse sin separarse de la de entrenamiento.</p>
+        <h4>Paso 5 · Evaluar y predecir</h4>
+        <p>Lea las métricas sobre el conjunto de prueba y ajuste el umbral de decisión según el costo relativo de un falso negativo. Solo entonces use la sección <b>Predicción</b> sobre proyectos no incluidos en el historial.</p>
+
+        <h3 id="m4">4. El modelo neuronal</h3>
+        <p>Se emplea un perceptrón multicapa con retropropagación del error y optimizador Adam, adecuado para relaciones no lineales entre factores de desempeño y retraso.</p>
+        <div class="formula">
+entrada x  →  [capa oculta 1 · activación]  →  [capa oculta 2 · activación]  →  salida lineal  →  retraso (%)
+pérdida    =  MSE(y_estandarizado, ŷ)  +  λ · Σ w²
+optimización = Adam (β₁ = 0.9, β₂ = 0.999)  ·  gradiente descendente por mini-lotes
+        </div>
+        <h4>Codificación de las variables</h4>
+        <ul>
+          <li><b>Categóricas:</b> codificación one-hot. Una categoría con <span class="mono">k</span> valores produce <span class="mono">k</span> columnas binarias.</li>
+          <li><b>Numéricas:</b> estandarización <span class="mono">z = (x − μ) / σ</span>, con μ y σ calculados solo en el conjunto de entrenamiento para no filtrar información.</li>
+          <li><b>Objetivo:</b> el porcentaje de retraso se estandariza durante el entrenamiento y se desestandariza al predecir, de modo que la salida se exprese en puntos porcentuales.</li>
+          <li><b>Faltantes:</b> las numéricas se imputan con la mediana del conjunto de entrenamiento; las filas sin variable objetivo se descartan y se informan.</li>
+        </ul>
+        <h4>Hiperparámetros recomendados</h4>
+        <table>
+          <tr><th>Situación</th><th>Capas ocultas</th><th>Épocas</th><th>Lote</th><th>L2</th></tr>
+          <tr><td>Muestra pequeña (&lt; 80 casos)</td><td>8 · 0</td><td>200–400</td><td>4–8</td><td>0.001–0.01</td></tr>
+          <tr><td>Muestra media (80–300)</td><td>12 · 8</td><td>400–800</td><td>8–16</td><td>0.001</td></tr>
+          <tr><td>Muestra amplia (&gt; 300)</td><td>16 · 12</td><td>800–1500</td><td>16–32</td><td>0.0001–0.001</td></tr>
+        </table>
+        <p>La partición por defecto es 70/15/15: el modelo aprende con el 70 %, la validación controla la parada temprana y el 15 % restante se reserva para la evaluación final. Cambiar la semilla produce otra partición: si las métricas varían mucho entre semillas, la muestra es insuficiente para conclusiones estables.</p>
+
+        <h3 id="m5">5. Lectura de métricas</h3>
+        <p>El umbral de decisión convierte la estimación continua en una alerta binaria. Con umbral de 5 %, un proyecto cuya estimación supera ese valor se clasifica como «con retraso».</p>
+        <table>
+          <tr><th>Métrica</th><th>Qué mide</th><th>Cómo leerla en este estudio</th></tr>
+          <tr><td><b>Accuracy</b></td><td>proporción de aciertos</td><td>útil como referencia general, engañosa si una clase predomina</td></tr>
+          <tr><td><b>Precisión</b></td><td>de los proyectos alertados, cuántos se retrasaron</td><td>alta precisión evita movilizar recursos preventivos en obras que no lo requieren</td></tr>
+          <tr><td><b>Recall</b></td><td>de los proyectos retrasados, cuántos fueron detectados</td><td>métrica prioritaria: un falso negativo es una obra que se retrasa sin alerta</td></tr>
+          <tr><td><b>F1-score</b></td><td>media armónica de precisión y recall</td><td>resume el equilibrio cuando las clases están desbalanceadas</td></tr>
+          <tr><td><b>AUC-ROC</b></td><td>capacidad de ordenar los casos por riesgo</td><td>0.5 equivale a azar; sobre 0.80 se considera buena discriminación</td></tr>
+          <tr><td><b>MAE</b></td><td>error absoluto medio en puntos porcentuales</td><td>indica cuánto se desvía la magnitud estimada del retraso real</td></tr>
+          <tr><td><b>R²</b></td><td>proporción de varianza explicada</td><td>valores negativos indican que el modelo no supera a la media</td></tr>
+        </table>
+        <h4>Matriz de confusión</h4>
+        <p>Los cuatro recuadros de la matriz tienen lecturas distintas para la gestión pública:</p>
+        <ul>
+          <li><b>Verdadero positivo (TP):</b> la obra se retrasó y el modelo lo anticipó. Permite activar medidas preventivas a tiempo.</li>
+          <li><b>Falso negativo (FN):</b> la obra se retrasó sin alerta. Es el error más costoso: el objetivo del sistema es reducirlo.</li>
+          <li><b>Falso positivo (FP):</b> se alertó una obra que cumplió el plazo. Genera trabajo de verificación innecesario.</li>
+          <li><b>Verdadero negativo (TN):</b> la obra cumplió y no fue alertada.</li>
+        </ul>
+        <div class="callout"><b>Ajuste del umbral.</b> Si el costo de un falso negativo supera al de un falso positivo —lo habitual en obra pública—, baje el umbral hasta que el recall alcance el nivel exigido, aceptando una precisión menor. Documente el criterio adoptado: forma parte de la justificación metodológica.</div>
+
+        <h3 id="m6">6. Cómo predecir</h3>
+        <p>Con el modelo entrenado, la sección <b>Predicción</b> habilita un formulario generado a partir de las variables de entrada. Para las categóricas se ofrecen únicamente las categorías observadas en el entrenamiento; para las numéricas se indica el rango registrado.</p>
+        <h4>Interpretación del resultado</h4>
+        <table>
+          <tr><th>Nivel</th><th>Criterio</th><th>Acción sugerida</th></tr>
+          <tr><td><b>Bajo</b></td><td>estimación por debajo del umbral</td><td>seguimiento habitual del cronograma</td></tr>
+          <tr><td><b>Medio</b></td><td>entre 1 y 2 veces el umbral</td><td>revisión de la ruta crítica y de la disponibilidad de recursos</td></tr>
+          <tr><td><b>Alto</b></td><td>entre 2 y 4 veces el umbral</td><td>plan de acción preventivo y verificación documental</td></tr>
+          <tr><td><b>Crítico</b></td><td>más de 4 veces el umbral</td><td>alerta formal, reprogramación y intervención de la supervisión</td></tr>
+        </table>
+        <p>El panel lateral muestra además el error típico del modelo (MAE), el intervalo de referencia construido con ese error y los cinco casos históricos más parecidos, con su retraso real. Estos comparables permiten contrastar la estimación con experiencia previa y sustentarla en la revisión por pares.</p>
+        <h4>Predicción masiva</h4>
+        <p>El botón <b>Predicción masiva</b> permite cargar un segundo archivo con varios proyectos y descargar el resultado en CSV, con las columnas de retraso estimado, clasificación binaria y nivel de riesgo. Es útil para priorizar una cartera de obras al inicio del ejercicio presupuestal.</p>
+        <div class="callout warn"><b>Alcance.</b> La salida es una estimación probabilística de apoyo a la decisión, no un dictamen contractual. No reemplaza la evaluación de la supervisión ni la aplicación de la normativa de contrataciones.</div>
+
+        <h3 id="m7">7. Trazabilidad y reporte</h3>
+        <p>La ficha del experimento registra arquitectura, número de entradas codificadas, registros usados, partición, épocas ejecutadas, mejor época, semilla y tiempo de cómputo. Esa información debe acompañar los resultados en el capítulo correspondiente de la tesis, junto con la tabla de métricas y la matriz de confusión.</p>
+        <ul>
+          <li><b>Exportar JSON:</b> conserva configuración, métricas, importancia de variables y metadatos; permite reproducir el experimento exacto.</li>
+          <li><b>Exportar CSV:</b> tabla de métricas lista para anexar.</li>
+          <li><b>Reporte del modelo:</b> disponible en la sección <b>Modelo y método</b>, genera un informe imprimible con los resultados de la sesión.</li>
+        </ul>
+        <p>Recomendación: conserve el archivo Excel original sin editar, la versión exportada del conjunto depurado y la ficha del experimento. La reproducibilidad es un criterio explícito de integridad científica.</p>
+
+        <h3 id="m8">8. Límites y ética</h3>
+        <ul>
+          <li><b>Muestra.</b> Los resultados dependen del tamaño y la calidad de la base. Con pocos casos, el modelo puede memorizar en lugar de generalizar.</li>
+          <li><b>Sesgo de selección.</b> El muestreo intencional del estudio favorece proyectos con información disponible; debe declararse como limitación.</li>
+          <li><b>Deriva temporal.</b> Un modelo entrenado con obras de años anteriores puede perder vigencia ante cambios normativos o de mercado; requiere reentrenamiento periódico.</li>
+          <li><b>Variables no observadas.</b> Conflictos sociales, capacidad real del contratista o interferencias prediales pueden no estar registrados y explicar parte del error.</li>
+          <li><b>Confidencialidad.</b> Los datos se procesan localmente. No se deben cargar expedientes con información restringida en equipos compartidos.</li>
+          <li><b>Uso responsable.</b> La predicción apoya la decisión; no sustituye el juicio técnico ni puede emplearse para sancionar a un contratista sin el debido procedimiento.</li>
+        </ul>
+
+        <h3 id="m9">9. Preguntas frecuentes</h3>
+        <details><summary>¿Puedo usar la base de demostración en la tesis?</summary><div class="dbody">No. Los 240 casos de demostración son sintéticos y solo sirven para verificar el funcionamiento de la plataforma. La tesis debe emplear los registros documentados de proyectos reales de Ayacucho, con su ficha de extracción.</div></details>
+        <details><summary>¿Por qué el modelo pide un umbral si predice un porcentaje?</summary><div class="dbody">Porque la red estima una magnitud continua, mientras que la hipótesis y las métricas del estudio se formulan sobre la ocurrencia del retraso. El umbral convierte la magnitud en una decisión binaria y hace explícito el criterio con el que se define «retraso».</div></details>
+        <details><summary>¿Qué hago si la pérdida de validación empieza a subir?</summary><div class="dbody">Es sobreajuste. Reduzca capas o neuronas, aumente la regularización L2, disminuya las épocas o amplíe la muestra. La parada temprana ya restaura los mejores pesos, pero conviene corregir la causa.</div></details>
+        <details><summary>¿Cuántos registros necesito como mínimo?</summary><div class="dbody">Como orientación metodológica, al menos 30 casos por clase y en lo posible más de 100 en total, de modo que el conjunto de prueba conserve suficiente representación de ambas clases. Si la clase minoritaria queda con menos de 5 casos en prueba, las métricas no son concluyentes.</div></details>
+        <details><summary>¿La plataforma envía mis datos a algún servidor?</summary><div class="dbody">No. El archivo se procesa en la memoria del navegador. Solo se guarda una copia local en el almacenamiento del navegador para conservar la sesión; puede eliminarla con «Vaciar base».</div></details>
+        <details><summary>¿Puedo cambiar la arquitectura después de entrenar?</summary><div class="dbody">Sí. Cada entrenamiento reemplaza el modelo anterior. Si desea comparar configuraciones, exporte la ficha del experimento en JSON antes de volver a entrenar.</div></details>
+        <details><summary>¿Cómo sustento la validez del modelo ante el jurado?</summary><div class="dbody">Presente: (i) la partición de datos y el carácter no visto del conjunto de prueba; (ii) las métricas con su interpretación; (iii) la matriz de confusión con el costo relativo de cada error; (iv) la importancia de variables frente a la literatura; y (v) las limitaciones declaradas. La plataforma entrega todos esos elementos.</div></details>
+
+        <h3 id="m10">10. Glosario</h3>
+        <table>
+          <tr><th>Término</th><th>Definición operativa</th></tr>
+          <tr><td>Red neuronal artificial</td><td>Modelo computacional de neuronas interconectadas en capas que aprende relaciones entre variables de entrada y salida.</td></tr>
+          <tr><td>Perceptrón multicapa</td><td>Red neuronal con una o más capas ocultas y entrenamiento por retropropagación.</td></tr>
+          <tr><td>Época</td><td>Una pasada completa del algoritmo sobre el conjunto de entrenamiento.</td></tr>
+          <tr><td>Mini-lote</td><td>Subconjunto de casos usado para calcular el gradiente en cada actualización de pesos.</td></tr>
+          <tr><td>Tasa de aprendizaje</td><td>Magnitud del ajuste de los pesos en cada actualización.</td></tr>
+          <tr><td>Parada temprana</td><td>Criterio que detiene el entrenamiento cuando la pérdida de validación deja de mejorar.</td></tr>
+          <tr><td>One-hot</td><td>Codificación de una categoría como vector binario con un único valor activo.</td></tr>
+          <tr><td>Matriz de confusión</td><td>Tabla que cruza la clasificación real y la predicha en cuatro resultados posibles.</td></tr>
+          <tr><td>Importancia por permutación</td><td>Pérdida de desempeño al alterar aleatoriamente una variable; mide su contribución al modelo.</td></tr>
+          <tr><td>Umbral de decisión</td><td>Valor de retraso a partir del cual un proyecto se clasifica como retrasado.</td></tr>
+          <tr><td>Retraso</td><td>Desviación negativa respecto del cronograma contractual o del avance programado, expresada en días o porcentaje.</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ACERCA ============ -->
+  <section class="sheet" id="acerca" hidden>
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Referencia · Diseño del estudio</div>
+        <h2>Modelo y método</h2>
+        <p class="lead">Trazabilidad entre el plan de tesis, las variables operacionalizadas y la implementación computacional del modelo.</p>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn ghost sm" id="btnReport" type="button">Generar reporte</button>
+    </div>
+
+    <div class="grid g-2-1" style="align-items:start">
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-h"><h3>Correspondencia con el plan de tesis</h3></div>
+          <div class="panel-b" style="padding:0">
+            <table class="tbl" style="width:100%">
+              <thead><tr><th>Elemento del plan</th><th>Implementación en PRANA</th></tr></thead>
+              <tbody>
+                <tr><td>Problema general</td><td>Predicción temprana del retraso con factores de desempeño y redes neuronales</td></tr>
+                <tr><td>Hipótesis general</td><td>Contraste mediante AUC-ROC y F1 sobre datos no vistos</td></tr>
+                <tr><td>Variables predictoras</td><td>Tipo de infraestructura, factor de desempeño, actividad y columnas adicionales</td></tr>
+                <tr><td>Variable objetivo</td><td>Porcentaje de retraso (regresión) y ocurrencia del retraso (clasificación por umbral)</td></tr>
+                <tr><td>Diseño no experimental</td><td>Observación de registros históricos sin manipulación de variables</td></tr>
+                <tr><td>Técnica: análisis documental</td><td>Ficha estructurada de extracción → archivo Excel → carga en la plataforma</td></tr>
+                <tr><td>Procesamiento de datos</td><td>Limpieza, codificación, normalización y partición automáticas</td></tr>
+                <tr><td>Evaluación</td><td>Matriz de confusión, accuracy, precisión, recall, F1, AUC-ROC, MAE, RMSE, R²</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h3>Flujo computacional</h3><span class="hint">equivalente a la Figura 3 del plan</span></div>
+          <div class="panel-b">
+            <div class="steps" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+              <div class="step"><div class="n">01</div><h4>Extracción</h4><p>Ficha documental y registro del retraso.</p></div>
+              <div class="step"><div class="n">02</div><h4>Depuración</h4><p>Faltantes, duplicados y valores atípicos.</p></div>
+              <div class="step"><div class="n">03</div><h4>Codificación</h4><p>One-hot y estandarización.</p></div>
+              <div class="step"><div class="n">04</div><h4>Aprendizaje</h4><p>MLP con Adam y parada temprana.</p></div>
+              <div class="step"><div class="n">05</div><h4>Evaluación</h4><p>Métricas y contraste con prueba.</p></div>
+            </div>
+            <p class="txt-sm" style="margin:12px 0 0">Cada etapa deja rastro en la ficha del experimento, de modo que el jurado puede reconstruir el procedimiento completo a partir de los archivos exportados.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h3>Ficha metodológica</h3></div>
+          <div class="panel-b" style="padding:0">
+            <div class="tbl-wrap" style="border:0;border-radius:0;max-height:none">
+              <table class="tbl">
+                <thead><tr><th>Campo</th><th>Valor</th></tr></thead>
+                <tbody>
+                  <tr><td>Enfoque</td><td>Cuantitativo · tipo aplicada · alcance predictivo</td></tr>
+                  <tr><td>Diseño</td><td>No experimental, longitudinal, retrospectivo</td></tr>
+                  <tr><td>Unidad de análisis</td><td>Proyecto de construcción pública de Ayacucho</td></tr>
+                  <tr><td>Muestreo</td><td>No probabilístico, intencional, por disponibilidad y consistencia de registros</td></tr>
+                  <tr><td>Instrumento</td><td>Ficha estructurada de extracción y registro de datos (Anexo 1)</td></tr>
+                  <tr><td>Validez</td><td>Juicio de expertos en gestión de proyectos, construcción pública y análisis de datos</td></tr>
+                  <tr><td>Confiabilidad</td><td>Reglas explícitas de codificación y revisión cruzada de fuentes</td></tr>
+                  <tr><td>Técnica de modelamiento</td><td>Red neuronal artificial supervisada (perceptrón multicapa)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-h"><h3>Resultados de la sesión</h3></div>
+          <div class="panel-b">
+            <div class="kv"><span>Estado</span><b id="abState">sin modelo</b></div>
+            <div class="kv"><span>Registros</span><b id="abRows">0</b></div>
+            <div class="kv"><span>Entradas codificadas</span><b id="abFeat">—</b></div>
+            <div class="kv"><span>AUC-ROC</span><b id="abAuc">—</b></div>
+            <div class="kv"><span>F1-score</span><b id="abF1">—</b></div>
+            <div class="kv"><span>MAE</span><b id="abMae">—</b></div>
+            <button class="btn block" id="btnReport2" type="button" style="margin-top:14px">Generar reporte imprimible</button>
+            <button class="btn ghost block" id="btnExportAll" type="button" style="margin-top:8px">Descargar sesión completa (JSON)</button>
+          </div>
+          <div class="panel-f">El reporte reúne configuración, métricas, matriz de confusión e importancia de variables en un documento listo para anexar.</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h3>Créditos</h3></div>
+          <div class="panel-b">
+            <p class="txt-sm" style="margin-bottom:8px"><b style="color:var(--ink)">Tesista:</b> Grecia Gianeli Gutiérrez Gavilán<br>ORCID 0000-0002-6766-3410</p>
+            <p class="txt-sm" style="margin-bottom:8px"><b style="color:var(--ink)">Asesor:</b> Edward León Palacios<br>ORCID 0000-0003-4305-9582</p>
+            <p class="txt-sm" style="margin-bottom:0"><b style="color:var(--ink)">Institución:</b> Universidad Nacional de San Cristóbal de Huamanga · Escuela de Posgrado · Maestría en Ingeniería Civil con mención en Construcción</p>
+          </div>
+          <div class="panel-f">PRANA v1.0 · Plataforma de investigación · Ayacucho, 2026</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h3>Referencias del marco teórico</h3></div>
+          <div class="panel-b">
+            <p class="txt-sm" style="margin-bottom:7px">Chollet, F. (2021). <em>Deep learning with Python</em> (2.ª ed.). Manning.</p>
+            <p class="txt-sm" style="margin-bottom:7px">Elhegazy, H. et al. (2022). Neural networks for improving project performance of steel structures. <em>Journal of Industrial Integration and Management, 7</em>(1).</p>
+            <p class="txt-sm" style="margin-bottom:7px">Géron, A. (2022). <em>Hands-on machine learning with Scikit-Learn, Keras and TensorFlow</em> (3.ª ed.). O'Reilly.</p>
+            <p class="txt-sm" style="margin-bottom:7px">Obianyo, J. I. et al. (2023). Neural network and neuro-fuzzy models in construction scheduling. <em>Scientific Reports</em>.</p>
+            <p class="txt-sm" style="margin-bottom:7px">Project Management Institute. (2021). <em>PMBOK guide</em> (7.ª ed.).</p>
+            <p class="txt-sm" style="margin-bottom:0">Ujong, J. A. et al. (2022). Prediction of cost and duration of building construction using ANN. <em>Asian Journal of Civil Engineering</em>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>PRANA · Plataforma de investigación aplicada</span><span>UNSCH · Maestría en Ingeniería Civil · 2026</span></div>
+  </section>
+</main>
+</div>
+<div class="toast" id="toast" aria-live="polite"></div>
+<script>
+"use strict";
+/* =====================================================================
+   PRANA · Plataforma de predicción de retrasos con redes neuronales
+   Todo el procesamiento ocurre en el navegador. Sin dependencias externas.
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const fmt = (n, d = 1) => (Number.isFinite(n) ? n.toFixed(d) : "—");
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function toast(msg, isErr) {
+  const box = $("#toast");
+  const d = document.createElement("div");
+  if (isErr) d.className = "err";
+  d.textContent = msg;
+  box.appendChild(d);
+  setTimeout(() => { d.style.opacity = "0"; d.style.transform = "translateY(6px)"; d.style.transition = "all .3s"; }, 3400);
+  setTimeout(() => d.remove(), 3800);
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function gauss(rnd) {
+  let u = 0, v = 0;
+  while (u === 0) u = rnd();
+  while (v === 0) v = rnd();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+function shuffled(arr, rnd) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function parseNum(v) {
+  if (v === null || v === undefined) return NaN;
+  if (typeof v === "number") return isFinite(v) ? v : NaN;
+  let s = String(v).trim();
+  if (!s) return NaN;
+  s = s.replace(/\s|%|S\/|\/\s*=/gi, "");
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  else s = s.replace(",", ".");
+  const n = Number(s);
+  return isFinite(n) ? n : NaN;
+}
+function normHeader(h) {
+  return String(h ?? "").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Z0-9%]+/g, " ").trim();
+}
+
+/* ---------------------------------------------------------------------
+   ZIP / XLSX · lectura sin librerías externas
+   --------------------------------------------------------------------- */
+async function inflateRaw(bytes) {
+  const ds = new DecompressionStream("deflate-raw");
+  const st = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+async function unzip(buf) {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eocd = -1;
+  const min = Math.max(0, buf.length - 66000);
+  for (let i = buf.length - 22; i >= min; i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+  if (eocd < 0) throw new Error("El archivo no es un libro XLSX válido.");
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const entries = [];
+  for (let k = 0; k < count; k++) {
+    if (off + 46 > buf.length || dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true);
+    const csize = dv.getUint32(off + 20, true);
+    const usize = dv.getUint32(off + 24, true);
+    const fnLen = dv.getUint16(off + 28, true);
+    const exLen = dv.getUint16(off + 30, true);
+    const cmLen = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const name = new TextDecoder().decode(buf.subarray(off + 46, off + 46 + fnLen));
+    entries.push({ name, method, csize, usize, lho });
+    off += 46 + fnLen + exLen + cmLen;
+  }
+  const out = {};
+  for (const e of entries) {
+    try {
+      const lh = e.lho;
+      if (dv.getUint32(lh, true) !== 0x04034b50) continue;
+      const fnLen = dv.getUint16(lh + 26, true), exLen = dv.getUint16(lh + 28, true);
+      const start = lh + 30 + fnLen + exLen;
+      const end = start + (e.csize || e.usize);
+      const raw = buf.subarray(start, Math.min(end, buf.length));
+      out[e.name] = e.method === 0 ? raw : await inflateRaw(raw);
+    } catch (err) { /* entrada no legible: se omite */ }
+  }
+  return out;
+}
+const dec = new TextDecoder("utf-8");
+function xmlDoc(bytes) {
+  return new DOMParser().parseFromString(dec.decode(bytes), "application/xml");
+}
+function colIndex(ref) {
+  let n = 0;
+  for (const ch of String(ref)) {
+    const c = ch.charCodeAt(0);
+    if (c >= 65 && c <= 90) n = n * 26 + (c - 64);
+    else if (c >= 97 && c <= 122) n = n * 26 + (c - 96);
+    else break;
+  }
+  return n - 1;
+}
+function cellText(c, shared) {
+  const t = c.getAttribute("t");
+  if (t === "s") { const v = c.querySelector("v"); return v ? (shared[+v.textContent] ?? "") : ""; }
+  if (t === "inlineStr") { const is = c.querySelector("is"); return is ? is.textContent : ""; }
+  if (t === "b") { const v = c.querySelector("v"); return v ? (v.textContent === "1" ? "VERDADERO" : "FALSO") : ""; }
+  const v = c.querySelector("v");
+  if (!v) return "";
+  const raw = v.textContent;
+  if (t === "str") return raw;
+  const n = Number(raw);
+  return isFinite(n) ? n : raw;
+}
+async function parseXlsx(buf) {
+  const files = await unzip(buf);
+  const grab = (n) => files[n] || files[n.replace(/^\//, "")];
+  const shared = [];
+  const ssXml = grab("xl/sharedStrings.xml");
+  if (ssXml) {
+    const doc = xmlDoc(ssXml);
+    for (const si of Array.from(doc.getElementsByTagName("si"))) {
+      const ts = Array.from(si.getElementsByTagName("t"));
+      shared.push(ts.map((t) => t.textContent).join(""));
+    }
+  }
+  let sheetPath = null;
+  const wbXml = grab("xl/workbook.xml");
+  const relXml = grab("xl/_rels/workbook.xml.rels");
+  if (wbXml) {
+    const wb = xmlDoc(wbXml);
+    const sheet = wb.getElementsByTagName("sheet")[0];
+    if (sheet) {
+      const rid = sheet.getAttribute("r:id") || sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+      if (rid && relXml) {
+        const rels = xmlDoc(relXml);
+        for (const rel of Array.from(rels.getElementsByTagName("Relationship"))) {
+          if (rel.getAttribute("Id") === rid) {
+            let t = rel.getAttribute("Target") || "";
+            t = t.replace(/^\/?xl\//, "").replace(/^\/+/, "");
+            sheetPath = "xl/" + t;
+          }
+        }
+      }
+    }
+  }
+  if (!sheetPath || !grab(sheetPath)) {
+    const cands = Object.keys(files).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort();
+    sheetPath = cands[0];
+  }
+  if (!sheetPath) throw new Error("No se encontró ninguna hoja en el libro.");
+  const doc = xmlDoc(grab(sheetPath));
+  const rows = [];
+  for (const row of Array.from(doc.getElementsByTagName("row"))) {
+    const rIdx = Number(row.getAttribute("r")) - 1;
+    const arr = [];
+    for (const c of Array.from(row.getElementsByTagName("c"))) {
+      const ci = colIndex(c.getAttribute("r") || "");
+      if (ci < 0) continue;
+      arr[ci] = cellText(c, shared);
+    }
+    rows[rIdx >= 0 ? rIdx : rows.length] = arr;
+  }
+  const dense = [];
+  for (let i = 0; i < rows.length; i++) dense.push(rows[i] || []);
+  return dense;
+}
+function parseDelimited(text) {
+  const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const first = clean.split("\n").slice(0, 5).join("\n");
+  const cands = ["\t", ";", ","];
+  let delim = ",";
+  let best = -1;
+  for (const d of cands) { const n = (first.split(d).length - 1); if (n > best) { best = n; delim = d; } }
+  const rows = [];
+  let row = [], field = "", q = false;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (q) {
+      if (ch === '"' && clean[i + 1] === '"') { field += '"'; i++; }
+      else if (ch === '"') q = false;
+      else field += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(field); field = ""; }
+    else if (ch === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+    else field += ch;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  return rows.filter((r) => r.some((v) => String(v).trim() !== ""));
+}
+
+/* ---------------------------------------------------------------------
+   ZIP / XLSX · escritura (plantilla y exportaciones)
+   --------------------------------------------------------------------- */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(list) {
+  const enc = new TextEncoder();
+  const chunks = [], central = [];
+  let offset = 0;
+  for (const f of list) {
+    const name = enc.encode(f.name);
+    const data = f.bytes || enc.encode(f.text || "");
+    const crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0, true);
+    lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+    lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    chunks.push(new Uint8Array(lh.buffer), name, data);
+    const cd = new DataView(new ArrayBuffer(46));
+    cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true);
+    cd.setUint16(8, 0, true); cd.setUint16(10, 0, true); cd.setUint16(12, 0, true); cd.setUint16(14, 0, true);
+    cd.setUint32(16, crc, true); cd.setUint32(20, data.length, true); cd.setUint32(24, data.length, true);
+    cd.setUint16(28, name.length, true);
+    cd.setUint32(42, offset, true);
+    central.push(new Uint8Array(cd.buffer), name);
+    offset += 30 + name.length + data.length;
+  }
+  let cdSize = 0;
+  central.forEach((c) => { cdSize += c.length; });
+  const eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true);
+  eocd.setUint16(8, list.length, true); eocd.setUint16(10, list.length, true);
+  eocd.setUint32(12, cdSize, true); eocd.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, new Uint8Array(eocd.buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function xmlEsc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
+}
+function colLetter(i) {
+  let s = "", n = i + 1;
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+function sheetXml(rows) {
+  let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+  rows.forEach((row, r) => {
+    x += `<row r="${r + 1}">`;
+    row.forEach((v, c) => {
+      const ref = colLetter(c) + (r + 1);
+      if (v === null || v === undefined || v === "") return;
+      if (typeof v === "number" && isFinite(v)) x += `<c r="${ref}"><v>${v}</v></c>`;
+      else x += `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+    });
+    x += "</row>";
+  });
+  return x + "</sheetData></worksheet>";
+}
+function makeXlsx(rows, sheetName = "Datos") {
+  const files = [
+    { name: "[Content_Types].xml", text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>' },
+    { name: "_rels/.rels", text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: "xl/workbook.xml", text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlEsc(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+    { name: "xl/_rels/workbook.xml.rels", text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>' },
+    { name: "xl/worksheets/sheet1.xml", text: sheetXml(rows) }
+  ];
+  return zipStore(files);
+}
+function download(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/* ---------------------------------------------------------------------
+   ESTADO
+   --------------------------------------------------------------------- */
+const S = {
+  rows: [], headers: [], cols: [], types: {},
+  target: "% DE RETRASO", idCol: "", filterCol: "",
+  features: [], prep: null, net: null, hist: null, metrics: null, imp: null,
+  split: [0.7, 0.15, 0.15], trained: false, fileName: "", splitMeta: null,
+  lastPred: null, thrOverride: null
+};
+
+const ALIAS = {
+  "% DE RETRASO": ["% DE RETRASO", "% RETRASO", "%RETRASO", "PORCENTAJE DE RETRASO", "PORCENTAJE RETRASO", "RETRASO", "RETRASO %", "DE RETRASO", "PORCENTAJE DE RETRASO (%)", "RETRASO PORCENTUAL"],
+  "TIPO DE INFRAESTRUCTURA": ["TIPO DE INFRAESTRUCTURA", "TIPO INFRAESTRUCTURA", "TIPO DE INFRAESTRUCTURA ", "INFRAESTRUCTURA", "TIPO"],
+  "FACTOR DE DESEMPEÑO": ["FACTOR DE DESEMPEÑO", "FACTOR DESEMPEÑO", "FACTOR", "CAUSAL", "CAUSA"],
+  "ACTIVIDAD": ["ACTIVIDAD", "PARTIDA", "ACTIVIDAD / PARTIDA", "ETAPA"],
+  "PROYECTO DE INVERSIÓN": ["PROYECTO DE INVERSIÓN", "PROYECTO DE INVERSION", "PROYECTO", "NOMBRE DEL PROYECTO", "DENOMINACIÓN", "DENOMINACION"],
+  "CUI": ["CUI", "CODIGO UNICO DE INVERSION", "CÓDIGO ÚNICO DE INVERSIÓN", "CODIGO CUI"],
+  "N°": ["N°", "N", "NRO", "NÚMERO", "NUMERO", "#", "ITEM"]
+};
+const CANON = {};
+for (const [canon, list] of Object.entries(ALIAS)) for (const a of list) CANON[normHeader(a)] = canon;
+const CORE = ["PROYECTO DE INVERSIÓN", "TIPO DE INFRAESTRUCTURA", "FACTOR DE DESEMPEÑO", "ACTIVIDAD", "% DE RETRASO"];
+
+function sheetToRecords(sheetRows) {
+  let hi = -1;
+  for (let i = 0; i < Math.min(sheetRows.length, 12); i++) {
+    const cells = (sheetRows[i] || []).filter((v) => String(v ?? "").trim() !== "");
+    if (cells.length >= 3) { hi = i; break; }
+  }
+  if (hi < 0) throw new Error("No se encontró la fila de encabezados.");
+  const seen = {};
+  const headers = [];
+  const raw = sheetRows[hi] || [];
+  const width = Math.max(...sheetRows.slice(hi).map((r) => (r ? r.length : 0)), raw.length);
+  for (let j = 0; j < width; j++) {
+    let h = String(raw[j] ?? "").trim() || "COLUMNA " + (j + 1);
+    const canon = CANON[normHeader(h)];
+    if (canon) h = canon;
+    if (seen[h]) { seen[h]++; h = h + " (" + seen[h] + ")"; } else seen[h] = 1;
+    headers.push(h);
+  }
+  const records = [];
+  for (let i = hi + 1; i < sheetRows.length; i++) {
+    const r = sheetRows[i] || [];
+    const obj = {};
+    let nonEmpty = 0;
+    headers.forEach((h, j) => {
+      let v = r[j] ?? "";
+      if (typeof v === "string") v = v.trim();
+      if (v !== "") nonEmpty++;
+      obj[h] = v;
+    });
+    if (nonEmpty === 0) continue;
+    keysDetect: {
+      const vals = Object.values(obj);
+      if (vals.filter((v) => v !== "").length < 2) {
+        const joined = vals.join(" ").toUpperCase();
+        if (/TOTAL|SUBTOTAL|PROMEDIO/.test(joined)) continue;
+      }
+    }
+    records.push(obj);
+  }
+  if (!records.length) throw new Error("La hoja no contiene filas de datos.");
+  return { headers, records };
+}
+
+function inferColumns(records, headers) {
+  const cols = [];
+  for (const h of headers) {
+    const vals = records.map((r) => r[h]).filter((v) => v !== "" && v !== null && v !== undefined);
+    let num = 0;
+    for (const v of vals) if (Number.isFinite(parseNum(v))) num++;
+    const ratio = vals.length ? num / vals.length : 0;
+    const uniq = new Set(vals.map((v) => String(v).toLowerCase())).size;
+    const isCode = ["N", "CUI", "NRO", "ID", "CODIGO", "NUMERO"].includes(normHeader(h));
+    const isNum = ratio >= 0.8 && vals.length > 0 && !isCode;
+    cols.push({ name: h, type: isNum ? "num" : "cat", nonEmpty: vals.length, unique: uniq, numRatio: ratio, levels: [] });
+  }
+  return cols;
+}
+function columnLevels(records, name) {
+  const map = new Map();
+  for (const r of records) {
+    const v = String(r[name] ?? "").trim();
+    if (!v) continue;
+    map.set(v, (map.get(v) || 0) + 1);
+  }
+  return Array.from(map.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+/* ---------------------------------------------------------------------
+   INGESTA
+   --------------------------------------------------------------------- */
+async function ingestFile(file) {
+  if (!file) return;
+  try {
+    const name = String(file.name || "").toLowerCase();
+    let sheetRows;
+    if (name.endsWith(".xlsx") || name.endsWith(".xlsm")) {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      if (buf[0] !== 0x50) throw new Error("El archivo no parece un .xlsx válido. Guárdelo nuevamente desde Excel.");
+      sheetRows = await parseXlsx(buf);
+    } else if (name.endsWith(".xls")) {
+      throw new Error("El formato .xls antiguo no es compatible. Guarde el archivo como .xlsx.");
+    } else {
+      sheetRows = parseDelimited(await file.text());
+    }
+    const { headers, records } = sheetToRecords(sheetRows);
+    applyDataset(headers, records, file.name);
+  } catch (err) {
+    console.error(err);
+    toast("No se pudo leer el archivo: " + (err.message || err), true);
+  }
+}
+function applyDataset(headers, records, fileName) {
+  if (records.length > 20000) { records = records.slice(0, 20000); toast("Se cargaron los primeros 20 000 registros."); }
+  S.headers = headers;
+  S.rows = records;
+  S.cols = inferColumns(records, headers);
+  S.types = {};
+  S.cols.forEach((c) => (S.types[c.name] = c.type));
+  S.fileName = fileName || "datos";
+  S.trained = false; S.net = null; S.metrics = null; S.imp = null; S.hist = null;
+
+  const numCols = S.cols.filter((c) => c.type === "num");
+  const preferred = S.cols.find((c) => c.name === "% DE RETRASO" && c.type === "num")
+    || numCols.find((c) => /retraso|atraso|delay/i.test(c.name))
+    || numCols[numCols.length - 1];
+  S.target = preferred ? preferred.name : (S.cols[S.cols.length - 1] || {}).name;
+  const idc = S.cols.find((c) => c.name === "CUI") || S.cols.find((c) => c.name === "N°");
+  S.idCol = idc ? idc.name : "";
+  S.filterCol = "";
+
+  buildSelectors();
+  buildFeatureList();
+  renderData();
+  updatePanel();
+  persist();
+  toast(records.length + " registros cargados desde " + S.fileName);
+  if (records.length < 30) toast("Con menos de 30 registros el entrenamiento es solo demostrativo.", true);
+}
+function buildSelectors() {
+  const tsel = $("#selTarget"), isel = $("#selId"), fsel = $("#selFilter");
+  tsel.innerHTML = S.cols.filter((c) => c.type === "num")
+    .map((c) => `<option value="${esc(c.name)}"${c.name === S.target ? " selected" : ""}>${esc(c.name)}</option>`).join("")
+    || `<option value="">— sin columnas numéricas —</option>`;
+  isel.innerHTML = `<option value="">— ninguna —</option>` + S.cols
+    .filter((c) => c.name !== S.target && (c.type === "cat" || c.unique < 400))
+    .map((c) => `<option value="${esc(c.name)}"${c.name === S.idCol ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+  fsel.innerHTML = `<option value="">— sin filtro —</option>` + S.cols
+    .filter((c) => c.type === "cat" && c.unique <= 30 && c.name !== S.target)
+    .map((c) => `<option value="${esc(c.name)}"${c.name === S.filterCol ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+}
+function buildFeatureList() {
+  const box = $("#featList");
+  const auto = autoFeatureNames();
+  S.features = auto;
+  box.innerHTML = S.cols.filter((c) => c.name !== S.target).map((c) => {
+    const isIdCol = ["N", "NRO", "CUI", "CODIGO", "ID"].includes(normHeader(c.name));
+    const isHighCard = c.type === "cat" && !isIdCol && (c.unique > 25 || c.unique > S.rows.length * 0.5);
+    const disabled = isHighCard ? " disabled" : "";
+    const checked = auto.includes(c.name) ? " checked" : "";
+    const note = isIdCol ? "identificador" : c.type === "cat" ? `${c.unique} categorías` : `${c.nonEmpty} valores`;
+    const warn = isHighCard ? ` · <span style="color:var(--rust)">texto libre, excluida</span>` : "";
+    return `<label class="check" title="${esc(c.name)}"><input type="checkbox" data-feat="${esc(c.name)}"${checked}${disabled}>
+      <span style="line-height:1.35"><b style="font-weight:600">${esc(c.name)}</b><br>
+      <span class="txt-sm" style="font-size:10.5px">${c.type === "num" ? "numérica" : "categórica"} · ${note}${warn}</span></span></label>`;
+  }).join("");
+  box.addEventListener("change", () => {
+    S.features = $$("input[data-feat]:checked", box).map((i) => i.dataset.feat);
+    scheduleFeatureInfo();
+  });
+}
+function autoFeatureNames() {
+  return S.cols.filter((c) => {
+    if (c.name === S.target) return false;
+    if (c.name === S.idCol) return false;
+    if (/^N°$/.test(c.name)) return false;
+    if (/proyecto/i.test(c.name) && c.type === "cat" && c.unique > 3) return false;
+    if (c.type === "cat" && (c.unique > 25 || c.unique > S.rows.length * 0.5)) return false;
+    if (c.nonEmpty < Math.max(3, S.rows.length * 0.5)) return false;
+    return true;
+  }).map((c) => c.name);
+}
+let featTimer = null;
+function scheduleFeatureInfo() { clearTimeout(featTimer); featTimer = setTimeout(updateArchInfo, 60); }
+
+function validRows() {
+  const t = S.target;
+  let rows = S.rows.filter((r) => Number.isFinite(parseNum(r[t])));
+  if (S.filterCol) {
+    const counts = {};
+    rows.forEach((r) => { const v = String(r[S.filterCol] || "—"); counts[v] = (counts[v] || 0) + 1; });
+    const keep = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    if (keep) rows = rows.filter((r) => String(r[S.filterCol] || "—") === keep[0]);
+  }
+  return rows;
+}
+
+/* ---------------------------------------------------------------------
+   RENDER · DATOS
+   --------------------------------------------------------------------- */
+function barRow(label, count, total, color) {
+  const pct = total ? (count / total) * 100 : 0;
+  return `<div><div class="progress-lab" style="margin-bottom:3px"><span style="font-size:11.5px;color:var(--ink-2);max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(label)}</span><span>${count}</span></div>
+    <div class="bar${color ? " ochre" : ""}" style="height:4px"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
+}
+function renderData() {
+  if (!S.rows.length) { $("#previewWrap").innerHTML = `<div class="empty"><b>Sin registros</b><p>Cargue un Excel o use la base de demostración para ver la tabla.</p></div>`; return; }
+  const rows = validRows();
+  const target = S.target;
+  const vals = rows.map((r) => parseNum(r[target])).filter(Number.isFinite);
+  const mean = vals.reduce((a, b) => a + b, 0) / (vals.length || 1);
+  const sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, vals.length - 1));
+  $("#dRows").textContent = rows.length;
+  $("#dCols").textContent = S.cols.length;
+  $("#dMean").innerHTML = (Number.isFinite(mean) ? fmt(mean) : "—") + "<small> %</small>";
+  $("#dSd").innerHTML = (Number.isFinite(sd) ? fmt(sd) : "—") + "<small> %</small>";
+  $("#dataFileName").textContent = S.fileName || "— sin archivo —";
+
+  const tipo = S.cols.find((c) => /TIPO DE INFRAESTRUCTURA/i.test(c.name));
+  const factor = S.cols.find((c) => /FACTOR DE DESEMPE/i.test(c.name));
+  const fillBars = (el, col) => {
+    if (!col) { el.innerHTML = `<div class="txt-sm">Columna no detectada.</div>`; return; }
+    const lv = columnLevels(rows, col.name).slice(0, 5);
+    el.innerHTML = lv.map(([k, n], i) => barRow(k, n, rows.length, i % 2 === 1)).join("") || `<div class="txt-sm">Sin valores.</div>`;
+  };
+  fillBars($("#tipoBars"), tipo);
+  fillBars($("#factorBars"), factor);
+  const cols = $("#tipoBars");
+  if (cols) cols.style.gap = "8px";
+
+  // tabla
+  const list = rows.slice(0, 300);
+  const bad = new Set();
+  rows.forEach((r, i) => { if (!Number.isFinite(parseNum(r[target]))) bad.add(i); });
+  const head = `<tr>${S.headers.map((h) => `<th${h === target ? ' style="color:var(--rust)"' : ""}>${esc(h)}</th>`).join("")}</tr>`;
+  const body = list.map((r, i) => {
+    const cells = S.headers.map((h) => {
+      const v = r[h];
+      const isNum = S.types[h] === "num" && h !== "PROYECTO DE INVERSIÓN";
+      const txt = v === "" || v === undefined ? "—" : String(v);
+      return `<td class="${isNum ? "n" : "clip"}" title="${esc(txt)}">${esc(txt.length > 160 ? txt.slice(0, 160) + "…" : txt)}</td>`;
+    }).join("");
+    return `<tr class="${bad.has(i) ? "rowbad" : ""}">${cells}</tr>`;
+  }).join("");
+  $("#previewWrap").innerHTML = `<table class="tbl"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  $("#previewFoot").textContent = `${list.length} de ${rows.length} filas mostradas${rows.length !== S.rows.length ? " · " + (S.rows.length - rows.length) + " descartadas por variable objetivo no numérica" : ""}`;
+  const missing = S.cols.filter((c) => c.name !== target && c.name !== "PROYECTO DE INVERSIÓN" && c.type === "cat").filter((c) => c.nonEmpty < rows.length);
+  const qh = $("#qualityHint");
+  qh.textContent = `${rows.length} filas válidas · ${S.headers.length} columnas`;
+  qh.className = "hint chip " + (rows.length >= 40 ? "ok" : "warn");
+  updatePanel();
+}
+function updatePanel() {
+  const rows = validRows();
+  const t = S.target;
+  const vals = rows.map((r) => parseNum(r[t])).filter(Number.isFinite);
+  const mean = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : NaN;
+  const thr = Number($("#thr").value || 5);
+  const pos = vals.filter((v) => v >= thr).length;
+  $("#mRows").textContent = rows.length;
+  const heroN = $("#heroN"); if (heroN) heroN.textContent = rows.length;
+  $("#mMean").innerHTML = (Number.isFinite(mean) ? fmt(mean) : "—") + "<small> %</small>";
+  $("#mPos").innerHTML = vals.length ? `${pos}<small style="font-family:var(--mono);font-size:11px"> / ${vals.length}</small>` : "—";
+  $("#mMae").innerHTML = S.metrics ? fmt(S.metrics.mae, 2) + "<small> pp</small>" : "—<small> pp</small>";
+  $("#chipRows").innerHTML = `<b>${rows.length}</b> registros`;
+  $("#chipRows").className = "chip " + (rows.length ? "ok" : "idle");
+  $("#panelHint").textContent = S.fileName ? S.fileName : "Sin datos cargados";
+  const fill = (k) => {
+    const col = S.cols.find((c) => new RegExp(k, "i").test(c.name));
+    if (!col) return 0;
+    return rows.length ? (rows.filter((r) => String(r[col.name] || "").trim() !== "").length / rows.length) * 100 : 0;
+  };
+  [["infraestructura", 1], ["desempe", 2], ["actividad", 3]].forEach(([k, i]) => {
+    const pct = fill(k);
+    $("#fb" + i).textContent = Math.round(pct) + "%";
+    $("#fb" + i + "i").style.width = pct + "%";
+  });
+  const recent = $("#panelRecent");
+  if (rows.length) {
+    const max = Math.max(...vals.filter(Number.isFinite), 1);
+    recent.innerHTML = rows.slice(-5).reverse().map((r) => {
+      const v = parseNum(r[t]);
+      return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dotted var(--line)">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px">${esc(String(r["PROYECTO DE INVERSIÓN"] || r[S.idCol] || "—").replace(/^\d+:\s*/, "").slice(0, 54))}</span>
+        <b class="mono" style="font-size:11.5px;color:${v >= thr ? "var(--rust)" : "var(--green)"}">${fmt(v, 2)} %</b></div>`;
+    }).join("");
+  } else recent.textContent = "Aún no se ha cargado ningún archivo.";
+  $("#heroRule") && drawHeroRule(vals);
+  updateSteps();
+  updateRail();
+}
+function drawHeroRule(vals) {
+  const svg = $("#heroRule");
+  if (!svg) return;
+  const W = 1000, H = 62, padL = 4, padR = 4;
+  const maxV = Math.max(35, ...vals, 5);
+  const x = (v) => padL + (v / maxV) * (W - padL - padR);
+  let s = `<rect x="${padL}" y="26" width="${W - padL - padR}" height="1" fill="#b8c0b2"/>`;
+  for (let v = 0; v <= maxV; v += 1) {
+    const major = v % 5 === 0;
+    s += `<line class="tick${major ? " major" : ""}" x1="${x(v)}" y1="${major ? 20 : 23}" x2="${x(v)}" y2="${major ? 33 : 29}"/>`;
+    if (major) s += `<text x="${x(v)}" y="47" text-anchor="middle">${v}%</text>`;
+  }
+  const obs = vals.slice().sort((a, b) => a - b);
+  s += obs.map((v, i) => `<circle class="obs" cx="${x(v)}" cy="${22 - (i % 3) * 5}" r="3" fill="#14514a" opacity=".65"/>`).join("");
+  if (obs.length) {
+    const med = obs[Math.floor(obs.length / 2)];
+    s += `<line x1="${x(med)}" y1="14" x2="${x(med)}" y2="34" stroke="#b8862b" stroke-width="1.4"/>`;
+    s += `<text x="${x(med)}" y="10" text-anchor="middle" fill="#8a6520">mediana ${fmt(med, 1)}%</text>`;
+  }
+  svg.innerHTML = s;
+  $("#ruleCapObs").textContent = obs.length + " observaciones históricas";
+}
+function updateRail() {
+  const rows = validRows();
+  const d1 = $("#railDot"), d2 = $("#railDot2");
+  d1.className = "dot " + (rows.length ? "ok" : "");
+  $("#railStatus").textContent = rows.length ? `${rows.length} registros cargados` : "Datos sin cargar";
+  d2.className = "dot " + (S.trained ? "ok" : rows.length > 5 ? "warn" : "");
+  $("#railStatus2").textContent = S.trained ? "Modelo entrenado" : rows.length > 5 ? "Modelo listo para entrenar" : "Modelo sin entrenar";
+  $("#chipModel").className = "chip " + (S.trained ? "ok" : "idle");
+  $("#chipModel").textContent = S.trained ? "modelo entrenado" : "modelo sin entrenar";
+  $("#trainStatusChip").textContent = S.trained ? "modelo entrenado" : rows.length > 5 ? "listo para entrenar" : "en espera de datos";
+  $("#trainStatusChip").className = "chip " + (S.trained ? "ok" : rows.length > 5 ? "warn" : "idle");
+  $("#abState").textContent = S.trained ? "entrenado" : "sin modelo";
+  $("#abRows").textContent = rows.length;
+}
+function updateSteps() {
+  const rows = validRows();
+  const hasData = rows.length > 0;
+  const trained = S.trained;
+  const set = (i, state, label) => {
+    const st = $("#step" + i);
+    st.className = "step" + (state === "done" ? " done" : state === "cur" ? " cur" : "");
+    $("#stStep" + i).textContent = label;
+    $("#dotStep" + i).className = "dot " + (state === "done" ? "ok" : state === "cur" ? "warn" : "");
+  };
+  set(1, hasData ? "done" : "cur", hasData ? "cargado" : "pendiente");
+  set(2, hasData ? "done" : "pend", hasData ? "verificado" : "pendiente");
+  set(3, trained ? "done" : hasData ? "cur" : "pend", trained ? "entrenado" : hasData ? "listo" : "pendiente");
+  set(4, trained ? "cur" : "pend", trained ? "disponible" : "pendiente");
+}
+function persist() {
+  try {
+    const payload = { file: S.fileName, headers: S.headers, rows: S.rows.slice(0, 4000), target: S.target, idCol: S.idCol, filterCol: S.filterCol, features: S.features, split: S.split, ts: Date.now() };
+    localStorage.setItem("prana.v1", JSON.stringify(payload));
+  } catch (e) { /* cuota excedida: se ignora */ }
+}
+function restore() {
+  try {
+    const raw = localStorage.getItem("prana.v1");
+    if (!raw) return false;
+    const p = JSON.parse(raw);
+    if (!p.rows || !p.rows.length) return false;
+    S.headers = p.headers; S.rows = p.rows; S.fileName = p.file || "sesión anterior";
+    S.cols = inferColumns(S.rows, S.headers);
+    S.types = {}; S.cols.forEach((c) => (S.types[c.name] = c.type));
+    S.target = p.target; S.idCol = p.idCol || ""; S.filterCol = p.filterCol || "";
+    buildSelectors(); buildFeatureList();
+    if (p.features && p.features.length) { S.features = p.features; $$("#featList input[data-feat]").forEach((i) => (i.checked = p.features.includes(i.dataset.feat))); }
+    renderData();
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------------------------------------------------------------
+   DATOS DE REFERENCIA · 12 proyectos del estudio
+   --------------------------------------------------------------------- */
+const REFERENCE = [
+ ["N°","CUI","PROYECTO DE INVERSIÓN","TIPO DE INFRAESTRUCTURA","FACTOR DE DESEMPEÑO","ACTIVIDAD","% DE RETRASO"],
+ [1,"2420842","2420842: MEJORAMIENTO Y AMPLIACION DE LA INFRAESTRUCTURA DEL ESTADIO CIUDAD DE LAS AMERICAS ZONA I, DISTRITO DE SAN JUAN BAUTISTA - PROVINCIA DE HUAMANGA - DEPARTAMENTO DE AYACUCHO","infraestructura deportiva","accesibilidad","OBRAS PRELIMINARES",5],
+ [2,"2436456","2436456: MEJORAMIENTO DEL SERVICIO EDUCATIVO DE LA FACULTAD DE CIENCIAS DE LA EDUCACION DE LA UNIVERSIDAD NACIONAL DE SAN CRISTOBAL DE HUAMANGA DISTRITO DE AYACUCHO - PROVINCIA DE HUAMANGA - DEPARTAMENTO DE AYACUCHO","infraestructura educativa","desabastecimiento","ESTRUCTURA",7],
+ [3,"2403364","2403364: MEJORAMIENTO DEL SERVICIOS DE FORMACION PROFESIONAL DE INGENIERIA EN INDUSTRIAS ALIMENTARIAS DE LA UNIVERSIDAD NACIONAL DE SAN CRISTOBAL DE HUAMANGA MODULOS DE LA UNSCH - DISTRITO DE AYACUCHO - PROVINCIA DE HUAMANGA - REGION AYACUCHO","infraestructura educativa","desabastecimiento","ESTRUCTURA",10],
+ [4,"2642077","2642077: MEJORAMIENTO DEL SERVICIO DE TRANSITABILIDAD VIAL INTERURBANA EN LA RUTA AY-125 ( INTERSECCION AV. ARENALES - AV. 09 DE DICIEMBRE), HASTA PUENTE HUATATAS (AY-125), DISTRITO DE ANDRES AVELINO CACERES DE LA PROVINCIA DE HUAMANGA DEL DEPARTAMENTO DE AYACUCHO","infraestructura vial","accesibilidad","SEÑALIZACIÓN",2],
+ [5,"2230605","2230605: MEJORAMIENTO DE LA PRESTACION DE SERVICIOS EDUCATIVOS DEL NIVEL INICIAL, PRIMARIA, SECUNDARIA Y ALTERNATIVA DE LA I.E. SAN RAMON, DISTRITO DE AYACUCHO, HUAMANGA - AYACUCHO.","infraestructura educativa","lluvias","ARQUITECTURA",0.5],
+ [6,"2430904","2430904: CREACION DEL CAMINO VECINAL 12.605KM MUCHKA-WIRACOCHA DEL DISTRITO DE CHUNGUI - PROVINCIA DE LA MAR - DEPARTAMENTO DE AYACUCHO","infraestructura vial","lluvias","PLATAFORMA",8],
+ [7,"2459655","2459655: CREACION DEL CAMINO VECINAL DESDE EL SECTOR USMAYCCASA HASTA LAS LOCALIDADES DE QATUN CUCHICANCHA Y PUCAMARCA DEL DISTRITO DE SANTA ROSA Y MARAYCANCHA DEL DISTRITO DE SAMUGARI - PROVINCIA DE LA MAR - DEPARTAMENTO DE AYACUCHO","infraestructura vial","accesibilidad","OBRAS DE ARTE",11],
+ [8,"2333481","2333481: CREACION DE LOS SERVICIOS DE EDUCACION INICIAL ESCOLARIZADO EN LAS II.EE N 425-159/MX-U DE 6 DE AGOSTO, N 425-160/ MX-U DE VILLA UNION BALSAMOCCASA Y N 425-161/ MX-U DE CCOLLPAPAMPA DE LOS DISTRITOS DE ANCO, CHUNGUI Y ANCHIHUAY, PROVINCIA DE LA MAR - AYACUCHO","infraestructura educativa","lluvias","OBRAS PRELIMINARES",13],
+ [9,"","ACTIVIDAD DE MANTENIMIENTO : MANTENIMIENTO DE LA INFRAESTRUCTURA DEL INSTITUTO SUPERIOR PEDAGÓGICO PÚBLICO PUQUIO, DISTRITO DE PUQUIO, PROVINCIA DE LUCANAS, DEPARTAMENTO DE AYACUCHO","infraestructura educativa","desabastecimiento","INSTALACIONES",25],
+ [10,"","MENTENIMIETO DE INFRAESTRUCTURA EDUCATIVA EN LA IE PRIMARIA 38738 CCORIHULLCA CHICO, DEL DITRITO DE AYACUCHO - HUAMANGA - AYACUCHO","infraestructura educativa","lluvias","ARQUITECTURA",1],
+ [11,"","MANTENIMIENTO DE INFRAESTRUCTURA DE LA I.E.I. Nº 414-38/MX-U DE CHIRILLA Y LA I.E.I. Nº 414-24/MX-U PUMAHUASI, DE LA REGION DE AYACUCHO - PROVINCIA DE CANGALLO - DISTRITO DE CANGALLO Y LOS MOROCHUCOS","infraestructura educativa","lluvias","ARQUITECTURA",4],
+ [12,"","MANTENIMIENTO RUTINARIO DE LA CARRETERA AYACUCHO - TAMBILLO EMP -PE-35 (PV OCROS) (0+000 AL 787+0009 PROV HUAMANGA - AYACUCHO NRO- TAMBILLO - HUAMANGA - AYACUCHO","infraestructura vial","lluvias","PLATAFORMA",30]
+];
+function seedReference() {
+  const headers = REFERENCE[0];
+  const records = REFERENCE.slice(1).map((r) => {
+    const o = {}; headers.forEach((h, i) => (o[h] = r[i])); return o;
+  });
+  applyDataset(headers, records, "proyectos de referencia (12)");
+}
+function demoDataset() {
+  const rnd = mulberry32(20260514);
+  const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+  const tipos = [["infraestructura educativa", 5.2, 0.42], ["infraestructura vial", 4.4, 0.5], ["infraestructura deportiva", 6.1, 0.12], ["infraestructura de salud", 8.4, 0.16], ["infraestructura de saneamiento", 7.1, 0.18]];
+  const factores = [["lluvias", 5.6, 0.34], ["accesibilidad", 7.9, 0.26], ["desabastecimiento", 9.8, 0.28], ["permisos y autorizaciones", 6.4, 0.12]];
+  const actos = [["OBRAS PRELIMINARES", 4.2], ["ESTRUCTURA", 7.2], ["ARQUITECTURA", 4.8], ["INSTALACIONES", 8.6], ["PLATAFORMA", 6.3], ["OBRAS DE ARTE", 7.8], ["SEÑALIZACIÓN", 3.4]];
+  const suministro = [["material predominante local", 0.9], ["importado / fuera de región", 1.35]];
+  const rows = [];
+  for (let i = 0; i < 240; i++) {
+    let u = rnd(), acc = 0, tipo = tipos[0];
+    for (const t of tipos) { acc += t[2]; if (u <= acc) { tipo = t; break; } }
+    u = rnd(); acc = 0; let fac = factores[0];
+    for (const f of factores) { acc += f[2]; if (u <= acc) { fac = f; break; } }
+    const act = pick(actos);
+    const sum = pick(suministro);
+    const plazo = Math.round(90 + rnd() * 300);
+    const monto = Math.round((0.4 + rnd() * 6.8) * 1e6);
+    const lluvia = fac[0] === "lluvias" ? 1 : 0;
+    const base = tipo[1] * 0.55 + fac[1] * 0.75 + act[1] * 0.55 + (sum[1] - 1) * 8;
+    const escala = Math.log10(monto / 1e6 + 1) * 2.2;
+    const ruido = gauss(rnd) * 3.1;
+    let y = base + escala + ruido - 8.0;
+    if (lluvia && rnd() < 0.35) y += 4.5;
+    y = clamp(y, 0, 42);
+    rows.push({
+      "N°": i + 1,
+      "CUI": String(2400000 + Math.floor(rnd() * 40000)),
+      "PROYECTO DE INVERSIÓN": `PROYECTO DEMO ${String(i + 1).padStart(3, "0")}: MEJORAMIENTO DEL SERVICIO DE ${tipo[0].replace("infraestructura de ", "").toUpperCase()} EN LA LOCALIDAD ${String.fromCharCode(65 + (i % 26))}-${(i % 97) + 1}, AYACUCHO`,
+      "TIPO DE INFRAESTRUCTURA": tipo[0],
+      "FACTOR DE DESEMPEÑO": fac[0],
+      "ACTIVIDAD": act[0],
+      "% DE RETRASO": Math.round(y * 100) / 100,
+      "MONTO_CONTRATO": monto,
+      "PLAZO_DIAS": plazo,
+      "AVANCE_EJECUTADO": Math.round((35 + rnd() * 60) * 10) / 10,
+      "SUMINISTRO": sum[0]
+    });
+  }
+  const headers = Object.keys(rows[0]);
+  applyDataset(headers, rows, "base de demostración (240 casos sintéticos)");
+  toast("Base sintética cargada: solo para verificar el funcionamiento.");
+}
+
+/* ---------------------------------------------------------------------
+   PREPARACIÓN Y RED NEURONAL
+   --------------------------------------------------------------------- */
+function buildPrep(rows, feats) {
+  const num = [], cats = [], groups = [];
+  let idx = 0;
+  for (const f of feats) {
+    const col = S.cols.find((c) => c.name === f);
+    if (!col) continue;
+    if (col.type === "num") {
+      const vals = rows.map((r) => parseNum(r[f])).filter(Number.isFinite).sort((a, b) => a - b);
+      const mean = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+      const sd = vals.length > 1 ? Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / (vals.length - 1)) : 1;
+      const med = vals.length ? vals[Math.floor(vals.length / 2)] : 0;
+      num.push({ name: f, idx, mean, sd: sd || 1, med, min: vals[0], max: vals[vals.length - 1] });
+      groups.push({ name: f, idxs: [idx], kind: "num" });
+      idx++;
+    } else {
+      const lv = columnLevels(rows, f).slice(0, 20).map((x) => x[0]);
+      if (!lv.length) continue;
+      cats.push({ name: f, idx, levels: lv, lower: lv.map((l) => l.toLowerCase()) });
+      groups.push({ name: f, idxs: lv.map((_, k) => idx + k), kind: "cat" });
+      idx += lv.length;
+    }
+  }
+  return { num, cats, groups, nIn: idx };
+}
+function encodeRow(r, prep) {
+  const x = new Float64Array(prep.nIn);
+  for (const n of prep.num) {
+    const v = parseNum(r[n.name]);
+    x[n.idx] = ((Number.isFinite(v) ? v : n.med) - n.mean) / n.sd;
+  }
+  for (const c of prep.cats) {
+    const v = String(r[c.name] ?? "").trim().toLowerCase();
+    const k = c.lower.indexOf(v);
+    if (k >= 0) x[c.idx + k] = 1;
+  }
+  return x;
+}
+function makeSplit(rows, fracs, seed, stratify, thr) {
+  const rnd = mulberry32(seed);
+  const train = [], val = [], test = [];
+  if (stratify) {
+    const g = { 0: [], 1: [] };
+    rows.forEach((r, i) => { g[parseNum(r[S.target]) >= thr ? 1 : 0].push(i); });
+    for (const k of [0, 1]) {
+      const arr = shuffled(g[k], rnd);
+      if (arr.length < 4) { train.push(...arr); continue; }
+      const nt = Math.max(1, Math.round(arr.length * fracs[2]));
+      const nv = Math.max(1, Math.round(arr.length * fracs[1]));
+      test.push(...arr.slice(0, nt));
+      val.push(...arr.slice(nt, nt + nv));
+      train.push(...arr.slice(nt + nv));
+    }
+  } else {
+    const arr = shuffled(rows.map((_, i) => i), rnd);
+    const nt = Math.max(2, Math.round(arr.length * fracs[2]));
+    const nv = Math.max(1, Math.round(arr.length * fracs[1]));
+    test.push(...arr.slice(0, nt));
+    val.push(...arr.slice(nt, nt + nv));
+    train.push(...arr.slice(nt + nv));
+  }
+  if (!val.length && train.length > 3) val.push(train.pop());
+  if (!test.length && train.length > 3) test.push(train.pop());
+  return { train, val, test };
+}
+
+class MLP {
+  constructor(sizes, act, seed) {
+    this.sizes = sizes; this.act = act; this.L = sizes.length - 1;
+    const rnd = mulberry32(seed);
+    this.W = []; this.b = []; this.gW = []; this.gb = [];
+    this.mW = []; this.vW = []; this.mb = []; this.vb = [];
+    for (let l = 0; l < this.L; l++) {
+      const nin = sizes[l], nout = sizes[l + 1];
+      const last = l === this.L - 1;
+      const scale = last ? Math.sqrt(1 / nin) : (act === "relu" ? Math.sqrt(2 / nin) : Math.sqrt(1 / nin));
+      const w = new Float64Array(nin * nout);
+      for (let i = 0; i < w.length; i++) w[i] = gauss(rnd) * scale;
+      this.W.push(w); this.b.push(new Float64Array(nout));
+      this.gW.push(new Float64Array(nin * nout)); this.gb.push(new Float64Array(nout));
+      this.mW.push(new Float64Array(nin * nout)); this.vW.push(new Float64Array(nin * nout));
+      this.mb.push(new Float64Array(nout)); this.vb.push(new Float64Array(nout));
+    }
+    this.t = 0;
+  }
+  activate(z) {
+    if (this.act === "relu") return z > 0 ? z : 0;
+    if (this.act === "tanh") return Math.tanh(z);
+    return 1 / (1 + Math.exp(-z));
+  }
+  dact(z, a) {
+    if (this.act === "relu") return z > 0 ? 1 : 0;
+    if (this.act === "tanh") return 1 - a * a;
+    return a * (1 - a);
+  }
+  forward(x) {
+    const a = [x], zs = [];
+    let cur = x;
+    for (let l = 0; l < this.L; l++) {
+      const nin = this.sizes[l], nout = this.sizes[l + 1], W = this.W[l], b = this.b[l];
+      const z = new Float64Array(nout);
+      for (let j = 0; j < nout; j++) {
+        let s = b[j]; const base = j * nin;
+        for (let i = 0; i < nin; i++) s += W[base + i] * cur[i];
+        z[j] = s;
+      }
+      let out;
+      if (l === this.L - 1) out = z;
+      else { out = new Float64Array(nout); for (let j = 0; j < nout; j++) out[j] = this.activate(z[j]); }
+      zs.push(z); a.push(out); cur = out;
+    }
+    return { a, z: zs };
+  }
+  zeroGrad() {
+    for (let l = 0; l < this.L; l++) { this.gW[l].fill(0); this.gb[l].fill(0); }
+  }
+  backward(cache, y) {
+    const { a, z } = cache;
+    let delta = new Float64Array([a[this.L][0] - y]);
+    for (let l = this.L - 1; l >= 0; l--) {
+      const nin = this.sizes[l], nout = this.sizes[l + 1];
+      const W = this.W[l], gW = this.gW[l], gb = this.gb[l], prev = a[l];
+      for (let j = 0; j < nout; j++) {
+        const d = delta[j];
+        if (d === 0) continue;
+        gb[j] += d;
+        const base = j * nin;
+        for (let i = 0; i < nin; i++) gW[base + i] += d * prev[i];
+      }
+      if (l > 0) {
+        const nd = new Float64Array(nin);
+        for (let i = 0; i < nin; i++) {
+          let s = 0;
+          for (let j = 0; j < nout; j++) s += W[j * nin + i] * delta[j];
+          nd[i] = s * this.dact(z[l - 1][i], a[l][i]);
+        }
+        delta = nd;
+      }
+    }
+  }
+  step(lr, l2, bs) {
+    this.t++;
+    const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+    const c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
+    for (let l = 0; l < this.L; l++) {
+      const W = this.W[l], gW = this.gW[l], b = this.b[l], gb = this.gb[l];
+      const mW = this.mW[l], vW = this.vW[l], mb = this.mb[l], vb = this.vb[l];
+      for (let i = 0; i < W.length; i++) {
+        const g = gW[i] / bs + l2 * W[i];
+        mW[i] = b1 * mW[i] + (1 - b1) * g;
+        vW[i] = b2 * vW[i] + (1 - b2) * g * g;
+        W[i] -= lr * (mW[i] / c1) / (Math.sqrt(vW[i] / c2) + eps);
+      }
+      for (let j = 0; j < b.length; j++) {
+        const g = gb[j] / bs;
+        mb[j] = b1 * mb[j] + (1 - b1) * g;
+        vb[j] = b2 * vb[j] + (1 - b2) * g * g;
+        b[j] -= lr * (mb[j] / c1) / (Math.sqrt(vb[j] / c2) + eps);
+      }
+    }
+  }
+  clone() {
+    const n = new MLP(this.sizes, this.act, 1);
+    n.W = this.W.map((w) => Float64Array.from(w));
+    n.b = this.b.map((b) => Float64Array.from(b));
+    return n;
+  }
+}
+function mseOf(net, X, Y) {
+  let s = 0;
+  for (let i = 0; i < X.length; i++) {
+    const p = net.forward(X[i]).a[net.L][0];
+    s += (p - Y[i]) ** 2;
+  }
+  return s / Math.max(1, X.length);
+}
+function aucScore(y, p) {
+  const pairs = y.map((v, i) => [p[i], v]).sort((a, b) => a[0] - b[0]);
+  const n = pairs.length;
+  const ranks = new Array(n);
+  for (let i = 0; i < n;) {
+    let j = i;
+    while (j + 1 < n && pairs[j + 1][0] === pairs[i][0]) j++;
+    const r = (i + j) / 2 + 1;
+    for (let k = i; k <= j; k++) ranks[k] = r;
+    i = j + 1;
+  }
+  let pos = 0, neg = 0, sum = 0;
+  pairs.forEach((pr, i) => { if (pr[1] === 1) { pos++; sum += ranks[i]; } else neg++; });
+  if (!pos || !neg) return NaN;
+  return (sum - (pos * (pos + 1)) / 2) / (pos * neg);
+}
+function rocPoints(y, p) {
+  const pairs = y.map((v, i) => [p[i], v]).sort((a, b) => b[0] - a[0]);
+  const P = y.filter((v) => v === 1).length, N = y.length - P;
+  const pts = [[0, 0]];
+  let tp = 0, fp = 0;
+  for (const [, v] of pairs) {
+    if (v === 1) tp++; else fp++;
+    pts.push([N ? fp / N : 0, P ? tp / P : 0]);
+  }
+  return pts;
+}
+function computeMetrics(yTrue, yPred, thr) {
+  const n = yTrue.length;
+  let mae = 0, se = 0;
+  const mY = yTrue.reduce((a, b) => a + b, 0) / n;
+  let sst = 0;
+  const yc = yTrue.map((v) => (v >= thr ? 1 : 0));
+  const pc = yPred.map((v) => (v >= thr ? 1 : 0));
+  let tp = 0, fp = 0, fn = 0, tn = 0;
+  for (let i = 0; i < n; i++) {
+    const d = yPred[i] - yTrue[i];
+    mae += Math.abs(d); se += d * d; sst += (yTrue[i] - mY) ** 2;
+    if (yc[i] && pc[i]) tp++;
+    else if (!yc[i] && pc[i]) fp++;
+    else if (yc[i] && !pc[i]) fn++;
+    else tn++;
+  }
+  const prec = tp + fp ? tp / (tp + fp) : 0;
+  const rec = tp + fn ? tp / (tp + fn) : 0;
+  return {
+    n, thr, tp, fp, fn, tn,
+    mae: mae / n, rmse: Math.sqrt(se / n),
+    r2: sst ? 1 - se / sst : NaN,
+    acc: (tp + tn) / n, prec, rec,
+    f1: prec + rec ? (2 * prec * rec) / (prec + rec) : 0,
+    spec: tn + fp ? tn / (tn + fp) : NaN,
+    auc: aucScore(yc, yPred)
+  };
+}
+
+/* ---------------------------------------------------------------------
+   ENTRENAMIENTO
+   --------------------------------------------------------------------- */
+let training = false;
+async function runTraining() {
+  if (training) return;
+  const rows = validRows();
+  if (rows.length < 12) { toast("Se requieren al menos 12 registros con retraso numérico para entrenar.", true); return; }
+  const feats = S.features.filter((f) => S.cols.some((c) => c.name === f));
+  if (!feats.length) { toast("Seleccione al menos una variable de entrada.", true); return; }
+  training = true;
+  const btn = $("#btnTrain");
+  btn.innerHTML = `<span class="spin"></span> Entrenando…`;
+  btn.disabled = true;
+  $("#progLabel").textContent = "Preparando datos…";
+  $("#progHint").textContent = "codificación";
+  await new Promise((r) => setTimeout(r, 30));
+
+  const thr = Number($("#thr").value);
+  const seed = Math.max(1, Number($("#seed").value) || 42);
+  const prep = buildPrep(rows, feats);
+  const split = makeSplit(rows, S.split, seed, $("#stratify").checked, thr);
+  const Xall = rows.map((r) => encodeRow(r, prep));
+  const yAll = rows.map((r) => parseNum(r[S.target]));
+  const trI = split.train, vaI = split.val, teI = split.test;
+  const Xtr = trI.map((i) => Xall[i]), Xva = vaI.map((i) => Xall[i]), Xte = teI.map((i) => Xall[i]);
+  const yMean = trI.reduce((a, i) => a + yAll[i], 0) / Math.max(1, trI.length);
+  const ySd = Math.sqrt(trI.reduce((a, i) => a + (yAll[i] - yMean) ** 2, 0) / Math.max(1, trI.length - 1)) || 1;
+  const Ytr = trI.map((i) => (yAll[i] - yMean) / ySd);
+  const Yva = vaI.map((i) => (yAll[i] - yMean) / ySd);
+
+  const h1 = Math.max(2, Number($("#h1").value) || 8), h2 = Number($("#h2").value) || 0;
+  const sizes = [prep.nIn, h1];
+  if (h2 > 0) sizes.push(h2);
+  sizes.push(1);
+  const net = new MLP(sizes, $("#act").value, seed);
+  const lr = Number($("#lr").value), l2 = Number($("#l2").value), bs = Math.min(Number($("#batch").value), Math.max(1, Xtr.length));
+  const maxEpochs = Number($("#epochs").value);
+  const early = $("#earlyStop").checked;
+
+  S.prep = prep; S.net = net;
+  S.splitMeta = { train: trI.length, val: vaI.length, test: teI.length, fracs: S.split.slice(), seed };
+  S.trainRows = rows; S.Xall = Xall; S.yAll = yAll;
+  S.testY = teI.map((i) => yAll[i]);
+  S.ytestIdx = teI;
+
+  const hist = { train: [], val: [] };
+  let best = Infinity, bestW = net.W.map((w) => w.slice()), bestB = net.b.map((b) => b.slice()), bestEp = 0, patience = 0;
+  const t0 = performance.now();
+  const rnd = mulberry32(seed + 7);
+  const order = trI.map((_, i) => i);
+
+  for (let ep = 1; ep <= maxEpochs; ep++) {
+    const perm = shuffled(order, rnd);
+    for (let s = 0; s < perm.length; s += bs) {
+      net.zeroGrad();
+      let cnt = 0;
+      for (let k = s; k < Math.min(perm.length, s + bs); k++) {
+        const i = perm[k];
+        const cache = net.forward(Xtr[i]);
+        net.backward(cache, Ytr[i]);
+        cnt++;
+      }
+      if (cnt) net.step(lr, l2, cnt);
+    }
+    const lt = mseOf(net, Xtr, Ytr);
+    const lv = mseOf(net, Xva, Yva);
+    hist.train.push(lt); hist.val.push(lv);
+    if (lv < best - 1e-7) {
+      best = lv; bestEp = ep; patience = 0;
+      bestW = net.W.map((w) => w.slice()); bestB = net.b.map((b) => b.slice());
+    } else patience++;
+
+    if (ep % 2 === 0 || ep === maxEpochs) {
+      $("#curEpoch").textContent = ep;
+      $("#curEpochOf").textContent = "de " + maxEpochs;
+      $("#curLoss").textContent = lt.toFixed(4);
+      $("#curVal").textContent = lv.toFixed(4);
+      $("#progBar").style.width = ((ep / maxEpochs) * 100).toFixed(1) + "%";
+      $("#progPct").textContent = Math.round((ep / maxEpochs) * 100) + " %";
+      $("#progLabel").textContent = `Entrenando · época ${ep}`;
+      drawLoss(hist);
+      if (ep % 8 === 0) await new Promise((r) => setTimeout(r, 0));
+    }
+    if (early && patience >= 40) { $("#progHint").textContent = "parada temprana"; break; }
+  }
+  if (early && best < Infinity) { net.W = bestW; net.b = bestB; }
+  const elapsed = performance.now() - t0;
+
+  const pred = (I, X) => I.map((i, k) => net.forward(X[k]).a[net.L][0] * ySd + yMean);
+  S.predTest = pred(teI, Xte);
+  S.predTrain = pred(trI, Xtr);
+  S.yMean = yMean; S.ySd = ySd;
+  S.hist = hist; S.trained = true;
+  S.epochsRun = hist.train.length; S.bestEpoch = bestEp; S.elapsed = elapsed;
+  S.cfg = { h1, h2, act: $("#act").value, lr, l2, bs, epochs: maxEpochs, seed, sizes };
+
+  S.metrics = computeMetrics(S.testY, S.predTest, thr);
+  S.imp = permutationImportance();
+  refreshMetrics();
+  $("#progLabel").textContent = "Entrenamiento finalizado";
+  $("#progHint").textContent = (elapsed / 1000).toFixed(1) + " s";
+  $("#progBar").style.width = "100%";
+  $("#progPct").textContent = "100 %";
+  btn.innerHTML = "Reentrenar red";
+  btn.disabled = false;
+  training = false;
+  toast("Modelo entrenado · AUC " + (Number.isFinite(S.metrics.auc) ? S.metrics.auc.toFixed(3) : "n/d"));
+  updateRail(); updateSteps(); updatePanel(); enablePrediction();
+}
+function permutationImportance() {
+  if (!S.trained) return null;
+  const { prep, net, Xall, yAll } = S;
+  const te = S.splitMeta ? S.ytestIdx : null;
+  if (!te || !te.length) return null;
+  const Xte = te.map((i) => Xall[i]), yte = te.map((i) => yAll[i]);
+  const base = maeOf(net, Xte, yte, S.yMean, S.ySd);
+  const rnd = mulberry32(99);
+  const out = [];
+  for (const g of prep.groups) {
+    let acc = 0, reps = 6;
+    for (let r = 0; r < reps; r++) {
+      const perm = shuffled(te.map((_, i) => i), rnd);
+      const Xp = Xte.map((x) => Float64Array.from(x));
+      te.forEach((_, i) => { for (const j of g.idxs) Xp[i][j] = Xte[perm[i]][j]; });
+      acc += maeOf(net, Xp, yte, S.yMean, S.ySd);
+    }
+    out.push({ name: g.name, delta: Math.max(0, acc / reps - base) });
+  }
+  return out.sort((a, b) => b.delta - a.delta);
+}
+function maeOf(net, X, Y, yMean, ySd) {
+  let s = 0;
+  for (let i = 0; i < X.length; i++) {
+    const p = net.forward(X[i]).a[net.L][0] * ySd + yMean;
+    s += Math.abs(p - Y[i]);
+  }
+  return s / Math.max(1, X.length);
+}
+function refreshMetrics() {
+  if (!S.trained || !S.testY) return;
+  const thr = Number($("#thr").value);
+  const m = computeMetrics(S.testY, S.predTest, thr);
+  S.metrics = m;
+  const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1) + "%" : "—");
+  const num = (v, d = 3) => (Number.isFinite(v) ? v.toFixed(d) : "—");
+  $("#metAcc").textContent = pct(m.acc);
+  $("#metPre").textContent = pct(m.prec);
+  $("#metRec").textContent = pct(m.rec);
+  $("#metF1").textContent = pct(m.f1);
+  $("#metAuc").textContent = num(m.auc);
+  $("#metMae2").innerHTML = fmt(m.mae, 2) + "<small> pp</small>";
+  $("#metRmse").innerHTML = fmt(m.rmse, 2) + "<small> pp</small>";
+  $("#metR2").textContent = Number.isFinite(m.r2) ? m.r2.toFixed(3) : "—";
+  $("#aucHint").textContent = "AUC " + num(m.auc);
+  $("#cmTN").innerHTML = `${m.tn}<small>verdaderos negativos</small>`;
+  $("#cmFP").innerHTML = `${m.fp}<small>falsos positivos</small>`;
+  $("#cmFN").innerHTML = `${m.fn}<small>falsos negativos</small>`;
+  $("#cmTP").innerHTML = `${m.tp}<small>verdaderos positivos</small>`;
+  $("#cmHint").textContent = `prueba · n=${m.n} · umbral ${fmt(thr, 1)}%`;
+  drawROC(rocPoints(S.testY.map((v) => (v >= thr ? 1 : 0)), S.predTest), m.auc);
+  drawImportance(S.imp);
+  $("#xArch").textContent = (S.cfg ? S.cfg.sizes.join(" → ") : "—");
+  $("#xFeat").textContent = (S.prep ? S.prep.nIn + " variables codificadas" : "—");
+  $("#xRows").textContent = (S.trainRows ? `${S.trainRows.length} registros · ${S.prep ? S.prep.groups.length : 0} variables` : "—");
+  $("#xSplit").textContent = S.splitMeta ? `${S.splitMeta.train} / ${S.splitMeta.val} / ${S.splitMeta.test}` : "—";
+  $("#xEpochs").textContent = S.epochsRun ? S.epochsRun + (S.epochsRun < (S.cfg ? S.cfg.epochs : 0) ? " (parada temprana)" : "") : "—";
+  $("#xBest").textContent = S.bestEpoch ? "época " + S.bestEpoch : "—";
+  $("#xSeed").textContent = S.cfg ? S.cfg.seed : "—";
+  $("#xTime").textContent = S.elapsed ? (S.elapsed / 1000).toFixed(2) + " s" : "—";
+  $("#abAuc").textContent = num(m.auc);
+  $("#abF1").textContent = pct(m.f1);
+  $("#abMae").textContent = fmt(m.mae, 2) + " pp";
+  $("#abFeat").textContent = S.prep ? S.prep.nIn : "—";
+  updatePanel();
+}
+
+/* ---------------------------------------------------------------------
+   GRÁFICOS
+   --------------------------------------------------------------------- */
+function setupCanvas(cv, h) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = cv.clientWidth || cv.parentElement.clientWidth || 560;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  cv.style.height = h + "px";
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+function drawLoss(hist) {
+  const cv = $("#lossChart");
+  if (!cv) return;
+  const { ctx, w, h } = setupCanvas(cv, 230);
+  const pad = { l: 42, r: 12, t: 12, b: 24 };
+  const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+  const tr = hist.train, va = hist.val;
+  const maxY = Math.max(...tr, ...va, 0.01) * 1.08;
+  const x = (i) => pad.l + (i / Math.max(1, tr.length - 1)) * iw;
+  const y = (v) => pad.t + ih - (v / maxY) * ih;
+  ctx.strokeStyle = "#e4e8dc"; ctx.lineWidth = 1;
+  for (let k = 0; k <= 4; k++) {
+    const yy = pad.t + (ih * k) / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(w - pad.r, yy); ctx.stroke();
+    ctx.fillStyle = "#8a948b"; ctx.font = "9px ui-monospace, monospace"; ctx.textAlign = "right";
+    ctx.fillText((maxY * (1 - k / 4)).toFixed(3), pad.l - 5, yy + 3);
+  }
+  const line = (arr, color, width) => {
+    if (!arr.length) return;
+    ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = "round";
+    arr.forEach((v, i) => (i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v))));
+    ctx.stroke();
+  };
+  line(tr, "#14514a", 1.7);
+  line(va, "#b8862b", 1.4);
+  ctx.fillStyle = "#8a948b"; ctx.font = "9px ui-monospace, monospace"; ctx.textAlign = "left";
+  ctx.fillText("época 1", pad.l, h - 6);
+  ctx.textAlign = "right"; ctx.fillText(String(tr.length), w - pad.r, h - 6);
+  if (S.bestEpoch && S.bestEpoch <= tr.length) {
+    const bx = x(S.bestEpoch - 1);
+    ctx.strokeStyle = "rgba(184,134,43,.55)"; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(bx, pad.t); ctx.lineTo(bx, pad.t + ih); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+function drawROC(pts, auc) {
+  const cv = $("#rocChart");
+  if (!cv) return;
+  const { ctx, w, h } = setupCanvas(cv, 210);
+  const padL = 34, padR = 18, padT = 14, padB = 26;
+  const x0 = padL, y0 = h - padB, sw = Math.max(60, w - padL - padR), sh = Math.max(60, h - padT - padB);
+  ctx.strokeStyle = "#d2d7ca"; ctx.lineWidth = 1; ctx.strokeRect(x0, y0 - sh, sw, sh);
+  ctx.strokeStyle = "#e9ece4"; ctx.setLineDash([2, 3]);
+  for (let k = 1; k < 4; k++) {
+    ctx.beginPath(); ctx.moveTo(x0 + (sw * k) / 4, y0); ctx.lineTo(x0 + (sw * k) / 4, y0 - sh); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, y0 - (sh * k) / 4); ctx.lineTo(x0 + sw, y0 - (sh * k) / 4); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.strokeStyle = "#c3cab6"; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + sw, y0 - sh); ctx.stroke();
+  if (pts && pts.length > 1) {
+    ctx.beginPath(); ctx.strokeStyle = "#14514a"; ctx.lineWidth = 1.8; ctx.fillStyle = "rgba(20,81,74,.10)";
+    pts.forEach(([f, t], i) => {
+      const px = x0 + f * sw, py = y0 - t * sh;
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    });
+    ctx.stroke(); ctx.lineTo(x0 + sw, y0); ctx.lineTo(x0, y0); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = "#8a948b"; ctx.font = "9px ui-monospace, monospace"; ctx.textAlign = "center";
+  ctx.fillText("1 − especificidad", x0 + sw / 2, h - 6);
+  ctx.save(); ctx.translate(10, y0 - sh / 2); ctx.rotate(-Math.PI / 2); ctx.fillText("sensibilidad", 0, 0); ctx.restore();
+  ctx.textAlign = "left"; ctx.fillText("0", x0 - 8, y0 + 4);
+  ctx.textAlign = "right"; ctx.fillText("1", x0 + sw + 8, y0 + 4);
+  if (Number.isFinite(auc)) {
+    ctx.fillStyle = "#14514a"; ctx.font = "600 10px ui-monospace, monospace"; ctx.textAlign = "left";
+    ctx.fillText("AUC " + auc.toFixed(3), x0 + 8, y0 - sh + 14);
+  }
+}
+function drawImportance(imp) {
+  const box = $("#impChart");
+  if (!box) return;
+  if (!imp || !imp.length) { box.innerHTML = `<div class="empty" style="padding:24px 10px"><b>Sin resultados</b><p>Entrene el modelo para estimar la contribución de cada variable.</p></div>`; return; }
+  const max = Math.max(...imp.map((d) => d.delta), 0.001);
+  box.innerHTML = imp.map((d, i) => `
+    <div style="margin-bottom:9px">
+      <div style="display:flex;justify-content:space-between;gap:8px;font-size:11.5px;margin-bottom:3px">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2)">${esc(d.name)}</span>
+        <b class="mono" style="color:${i === 0 ? "var(--rust)" : "var(--muted)"}">+${d.delta.toFixed(2)} pp</b>
+      </div>
+      <div class="bar" style="height:5px"><i style="width:${(d.delta / max) * 100}%;background:${i === 0 ? "var(--rust)" : "var(--teal)"}"></i></div>
+    </div>`).join("");
+}
+
+/* ---------------------------------------------------------------------
+   PREDICCIÓN
+   --------------------------------------------------------------------- */
+function enablePrediction() {
+  $("#predLocked").hidden = true;
+  $("#predWorkspace").hidden = false;
+  buildPredForm();
+}
+function buildPredForm() {
+  const box = $("#predFields");
+  if (!S.prep) return;
+  box.innerHTML = S.prep.groups.map((g) => {
+    const name = esc(g.name);
+    if (g.kind === "num") {
+      const n = S.prep.num.find((x) => x.name === g.name);
+      return `<label class="field"><span>${name}</span>
+        <input type="number" step="any" data-pf="${name}" placeholder="${fmt(n.med, 1)}" value="">
+        <span class="help">rango registrado ${fmt(n.min, 1)} – ${fmt(n.max, 1)} · mediana ${fmt(n.med, 1)}</span></label>`;
+    }
+    const c = S.prep.cats.find((x) => x.name === g.name);
+    return `<label class="field"><span>${name}</span>
+      <select data-pf="${name}">${c.levels.map((l) => `<option>${esc(l)}</option>`).join("")}</select></label>`;
+  }).join("");
+}
+function readPredForm() {
+  const obj = {};
+  $$("#predFields [data-pf]").forEach((el) => { obj[el.dataset.pf] = el.value; });
+  return obj;
+}
+function predictOne(obj) {
+  const x = encodeRow(obj, S.prep);
+  const raw = S.net.forward(x).a[S.net.L][0] * S.ySd + S.yMean;
+  return clamp(raw, 0, 100);
+}
+function renderPrediction(obj) {
+  const pred = predictOne(obj);
+  const thr = Number($("#thr").value);
+  const mae = S.metrics ? S.metrics.mae : 3;
+  const cls = pred >= thr;
+  let level, lvlClass, action;
+  if (pred < thr) { level = "Riesgo bajo"; lvlClass = "low"; action = "Seguimiento habitual del cronograma."; }
+  else if (pred < thr * 2) { level = "Riesgo medio"; lvlClass = "mid"; action = "Revisar ruta crítica y disponibilidad de recursos."; }
+  else if (pred < thr * 4) { level = "Riesgo alto"; lvlClass = "high"; action = "Activar plan de acción preventivo y verificación documental."; }
+  else { level = "Riesgo crítico"; lvlClass = "crit"; action = "Alerta formal, reprogramación e intervención de la supervisión."; }
+  const score = clamp((pred / Math.max(thr * 4, 1)) * 100, 0, 100);
+  const panel = $("#predResultPanel");
+  panel.innerHTML = `
+    <div class="panel-h"><h3>Resultado de la estimación</h3><span class="hint mono">${new Date().toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" })}</span></div>
+    <div class="panel-b">
+      <div class="result">
+        <div class="result-main">
+          <span class="verdict ${lvlClass}">${level}</span>
+          <div class="result-value" style="margin-top:12px"><b style="color:${cls ? "var(--rust)" : "var(--green)"}">${fmt(pred, 1)}</b><span>% de retraso estimado</span></div>
+          <svg class="rule" id="predRule" viewBox="0 0 620 58" style="margin-bottom:2px"></svg>
+          <p class="txt-sm" style="margin-top:8px">Clasificación al umbral de ${fmt(thr, 1)} %: <b style="color:${cls ? "var(--rust)" : "var(--green)"}">${cls ? "con retraso" : "sin retraso"}</b>. ${action}</p>
+        </div>
+        <div class="result-side">
+          <div class="kv"><span>Retraso estimado</span><b>${fmt(pred, 2)} %</b></div>
+          <div class="kv"><span>Umbral de decisión</span><b>${fmt(thr, 1)} %</b></div>
+          <div class="kv"><span>Error típico (MAE)</span><b>± ${fmt(mae, 2)} pp</b></div>
+          <div class="kv"><span>Intervalo de referencia</span><b>${fmt(Math.max(0, pred - mae), 1)} – ${fmt(pred + mae, 1)} %</b></div>
+          <div class="kv"><span>Índice de riesgo</span><b>${fmt(score, 0)} / 100</b></div>
+          <div class="kv"><span>Casos en entrenamiento</span><b>${S.trainRows ? S.trainRows.length : "—"}</b></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel-f">Estimación generada por la red neuronal entrenada. No constituye dictamen contractual.</div>`;
+  drawPredRule(pred, thr);
+  renderSimilar(obj);
+  S.lastPred = { obj, pred, level };
+}
+function drawPredRule(pred, thr) {
+  const svg = $("#predRule");
+  if (!svg) return;
+  const W = 620, H = 70, L = 10, R = 10;
+  const maxV = Math.max(35, pred * 1.35, thr * 5);
+  const x = (v) => L + (clamp(v, 0, maxV) / maxV) * (W - L - R);
+  let s = `<rect x="${x(thr)}" y="16" width="${W - R - x(thr)}" height="26" class="band"/>`;
+  s += `<line class="band-line" x1="${x(thr)}" y1="12" x2="${x(thr)}" y2="44"/>`;
+  s += `<text x="${clamp(x(thr) + 4, L, W - 82)}" y="10" fill="#a8452a">umbral ${fmt(thr, 1)}%</text>`;
+  s += `<rect x="${L}" y="30" width="${W - L - R}" height="1" fill="#b8c0b2"/>`;
+  for (let v = 0; v <= maxV; v++) {
+    const major = v % 5 === 0;
+    s += `<line class="tick${major ? " major" : ""}" x1="${x(v)}" y1="${major ? 26 : 28}" x2="${x(v)}" y2="${major ? 36 : 33}"/>`;
+    if (major) s += `<text x="${x(v)}" y="48" text-anchor="middle">${v}%</text>`;
+  }
+  s += `<line x1="${x(pred)}" y1="20" x2="${x(pred)}" y2="42" stroke="#a8452a" stroke-width="2"/>`;
+  s += `<circle cx="${x(pred)}" cy="20" r="3.6" fill="#a8452a"/>`;
+  s += `<text x="${clamp(x(pred), 26, W - 26)}" y="64" text-anchor="middle" fill="#a8452a" font-weight="700" font-size="11">${fmt(pred, 1)}%</text>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = s;
+}
+function renderSimilar(obj) {
+  const box = $("#similarBox");
+  if (!S.trained || !S.Xall) return;
+  const x = encodeRow(obj, S.prep);
+  const scale = Math.sqrt(S.prep.nIn) || 1;
+  const dist = S.trainRows.map((r, i) => {
+    let d = 0;
+    const xi = S.Xall[i];
+    for (let j = 0; j < x.length; j++) d += (x[j] - xi[j]) ** 2;
+    return { r, d: Math.sqrt(d) / scale, y: parseNum(r[S.target]) };
+  }).sort((a, b) => a.d - b.d).slice(0, 5);
+  const thr = Number($("#thr").value);
+  box.innerHTML = dist.map((c) => {
+    const label = String(c.r["PROYECTO DE INVERSIÓN"] || c.r["CUI"] || "Proyecto").replace(/^\d+:\s*/, "");
+    return `<div class="case ${c.y >= thr ? "hit" : ""}">
+      <div class="cs">${esc(label)}</div>
+      <div class="cm-2"><span>retraso <b>${fmt(c.y, 2)} %</b></span><span>${esc(c.r["TIPO DE INFRAESTRUCTURA"] || "")}</span><span>${esc(c.r["FACTOR DE DESEMPEÑO"] || "")}</span></div>
+    </div>`;
+  }).join("") || `<div class="txt-sm">Sin casos disponibles.</div>`;
+}
+function loadExample() {
+  if (!S.prep || !S.trainRows) return;
+  const pick = S.trainRows[Math.floor(Math.random() * S.trainRows.length)];
+  $$("#predFields [data-pf]").forEach((el) => {
+    const v = pick[el.dataset.pf];
+    if (el.tagName === "SELECT") {
+      const opt = Array.from(el.options).find((o) => o.value.toLowerCase() === String(v).toLowerCase());
+      if (opt) el.value = opt.value;
+    } else if (v !== undefined && v !== "") el.value = v;
+  });
+  toast("Datos de un proyecto del historial cargados en el formulario.");
+}
+
+/* ---------------------------------------------------------------------
+   PREDICCIÓN MASIVA
+   --------------------------------------------------------------------- */
+let batchResults = [];
+async function ingestBatch(file) {
+  if (!file || !S.trained) return;
+  try {
+    let sheetRows;
+    const nm = String(file.name || "").toLowerCase();
+    if (nm.endsWith(".xlsx") || nm.endsWith(".xlsm")) {
+      sheetRows = await parseXlsx(new Uint8Array(await file.arrayBuffer()));
+    } else sheetRows = parseDelimited(await file.text());
+    const { headers, records } = sheetToRecords(sheetRows);
+    const thr = Number($("#thr").value);
+    batchResults = records.map((r) => {
+      const pred = predictOne(r);
+      return { r, pred, cls: pred >= thr ? "Con retraso" : "Sin retraso", lvl: pred >= thr * 4 ? "Crítico" : pred >= thr * 2 ? "Alto" : pred >= thr ? "Medio" : "Bajo" };
+    }).filter((x) => Object.keys(x.r).length);
+    const cols = ["PROYECTO DE INVERSIÓN", "TIPO DE INFRAESTRUCTURA", "FACTOR DE DESEMPEÑO"].filter((c) => headers.includes(c));
+    const head = `<tr><th>#</th>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}<th class="n">Retraso est.</th><th>Clasificación</th><th>Riesgo</th></tr>`;
+    const body = batchResults.slice(0, 200).map((b, i) => `<tr><td class="n">${i + 1}</td>${cols.map((c) => `<td class="clip" title="${esc(b.r[c])}">${esc(b.r[c] || "—")}</td>`).join("")}
+      <td class="n" style="color:${b.pred >= thr ? "var(--rust)" : "var(--green)"}">${fmt(b.pred, 2)}</td>
+      <td>${b.cls}</td><td><span class="tag${b.lvl === "Crítico" ? "" : " num"}">${b.lvl}</span></td></tr>`).join("");
+    $("#batchWrap").innerHTML = `<table class="tbl"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+    toast(batchResults.length + " proyectos evaluados");
+  } catch (err) {
+    console.error(err);
+    toast("No se pudo procesar el archivo: " + err.message, true);
+  }
+}
+function downloadBatch() {
+  if (!batchResults.length) { toast("No hay resultados para descargar.", true); return; }
+  const head = ["PROYECTO DE INVERSIÓN", "TIPO DE INFRAESTRUCTURA", "FACTOR DE DESEMPEÑO", "ACTIVIDAD", "RETRASO_ESTIMADO", "CLASIFICACION", "NIVEL_RIESGO"];
+  const lines = [head.join(",")].concat(batchResults.map((b) => [
+    b.r["PROYECTO DE INVERSIÓN"] || "", b.r["TIPO DE INFRAESTRUCTURA"] || "", b.r["FACTOR DE DESEMPEÑO"] || "", b.r["ACTIVIDAD"] || "",
+    b.pred.toFixed(2), b.cls, b.lvl
+  ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")));
+  download(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" }), "prana_predicciones.csv");
+}
+
+/* ---------------------------------------------------------------------
+   REPORTE
+   --------------------------------------------------------------------- */
+function buildReport() {
+  if (!S.trained) { toast("Entrene el modelo antes de generar el reporte.", true); return; }
+  const m = S.metrics, cfg = S.cfg, sm = S.splitMeta;
+  const pct = (v) => (Number.isFinite(v) ? (v * 100).toFixed(1) + "%" : "—");
+  const rows = [
+    ["Arquitectura", cfg.sizes.join(" → ")],
+    ["Activación", cfg.act], ["Tasa de aprendizaje", cfg.lr], ["Regularización L2", cfg.l2],
+    ["Mini-lote", cfg.bs], ["Épocas configuradas", cfg.epochs], ["Épocas ejecutadas", S.epochsRun],
+    ["Mejor época", S.bestEpoch], ["Semilla", cfg.seed],
+    ["Registros usados", S.trainRows.length], ["Entradas codificadas", S.prep.nIn],
+    ["Partición train / val / prueba", `${sm.train} / ${sm.val} / ${sm.test}`],
+    ["Umbral de decisión", fmt(m.thr, 1) + " %"],
+    ["Accuracy", pct(m.acc)], ["Precisión", pct(m.prec)], ["Recall", pct(m.rec)], ["F1-score", pct(m.f1)],
+    ["AUC-ROC", Number.isFinite(m.auc) ? m.auc.toFixed(3) : "—"],
+    ["MAE", fmt(m.mae, 2) + " pp"], ["RMSE", fmt(m.rmse, 2) + " pp"], ["R²", Number.isFinite(m.r2) ? m.r2.toFixed(3) : "—"]
+  ];
+  const imp = (S.imp || []).map((d) => `<tr><td>${esc(d.name)}</td><td style="text-align:right">${d.delta.toFixed(2)} pp</td></tr>`).join("");
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Reporte PRANA</title>
+  <style>body{font-family:Georgia,serif;max-width:760px;margin:40px auto;color:#1b2320;line-height:1.55;padding:0 24px}
+  h1{font-size:24px;margin:0 0 4px}h2{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:#14514a;margin:28px 0 8px;border-bottom:1px solid #ccc;padding-bottom:5px}
+  .sub{font-size:12px;color:#666;margin-bottom:22px}table{width:100%;border-collapse:collapse;font-size:12px;font-family:Helvetica,Arial,sans-serif}
+  td,th{border-bottom:1px solid #e3e3e3;padding:5px 4px;text-align:left}th{background:#f2f4ee}
+  .k{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.k div{border:1px solid #ddd;padding:8px 12px;min-width:110px}
+  .k b{display:block;font-size:20px}.k span{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#666}
+  footer{margin-top:34px;font-size:10px;color:#777;border-top:1px solid #ddd;padding-top:10px}</style></head><body>
+  <h1>Reporte de entrenamiento · PRANA</h1>
+  <div class="sub">Modelo predictivo con redes neuronales artificiales para identificar tempranamente retrasos en proyectos de construcción pública · Ayacucho 2026</div>
+  <div class="k"><div><span>Registros</span><b>${S.trainRows.length}</b></div><div><span>AUC-ROC</span><b>${Number.isFinite(m.auc) ? m.auc.toFixed(3) : "—"}</b></div>
+  <div><span>F1-score</span><b>${pct(m.f1)}</b></div><div><span>MAE</span><b>${fmt(m.mae, 2)} pp</b></div><div><span>Recall</span><b>${pct(m.rec)}</b></div></div>
+  <h2>Configuración del experimento</h2><table>${rows.map((r) => `<tr><td style="width:52%">${r[0]}</td><td>${esc(String(r[1]))}</td></tr>`).join("")}</table>
+  <h2>Matriz de confusión (prueba, n=${m.n})</h2>
+  <table><tr><th></th><th>Pred. sin retraso</th><th>Pred. con retraso</th></tr>
+  <tr><th>Real sin retraso</th><td>${m.tn}</td><td>${m.fp}</td></tr>
+  <tr><th>Real con retraso</th><td>${m.fn}</td><td>${m.tp}</td></tr></table>
+  <h2>Importancia de variables (permutación)</h2><table><tr><th>Variable</th><th style="text-align:right">Δ MAE</th></tr>${imp}</table>
+  <footer>Generado por PRANA v1.0 · ${new Date().toLocaleString("es-PE")} · Los resultados dependen de la calidad y el tamaño de la muestra. Documento de investigación; no constituye dictamen contractual.</footer>
+  </body></html>`;
+  const w = window.open("", "_blank");
+  if (!w) { download(new Blob([html], { type: "text/html" }), "reporte_prana.html"); toast("Reporte descargado como archivo HTML."); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+}
+function exportJson() {
+  if (!S.trained) { toast("No hay resultados para exportar.", true); return; }
+  const data = {
+    plataforma: "PRANA v1.0", fecha: new Date().toISOString(), archivo: S.fileName,
+    datos: { registros: S.trainRows.length, columnas: S.headers, variableObjetivo: S.target, variablesEntrada: S.features },
+    configuracion: S.cfg, particion: S.splitMeta,
+    metricas: S.metrics, importancia: S.imp, curva: S.hist,
+    nota: "Resultados de investigación. El conjunto de prueba no participó en el entrenamiento."
+  };
+  download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), "prana_experimento.json");
+}
+function exportCsv() {
+  if (!S.trained) { toast("No hay resultados para exportar.", true); return; }
+  const m = S.metrics;
+  const rows = [["metrica", "valor"], ["accuracy", m.acc.toFixed(4)], ["precision", m.prec.toFixed(4)], ["recall", m.rec.toFixed(4)],
+    ["f1", m.f1.toFixed(4)], ["auc_roc", Number.isFinite(m.auc) ? m.auc.toFixed(4) : ""], ["mae_pp", m.mae.toFixed(4)],
+    ["rmse_pp", m.rmse.toFixed(4)], ["r2", Number.isFinite(m.r2) ? m.r2.toFixed(4) : ""], ["tp", m.tp], ["fp", m.fp], ["fn", m.fn], ["tn", m.tn], ["umbral", m.thr]];
+  download(new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8" }), "prana_metricas.csv");
+}
+
+/* ---------------------------------------------------------------------
+   NAVEGACIÓN
+   --------------------------------------------------------------------- */
+const TITLES = { panel: "Panel de control", datos: "Datos de entrenamiento", entrenamiento: "Entrenamiento", prediccion: "Predicción", manual: "Manual de uso", acerca: "Modelo y método" };
+function go(id) {
+  if (!TITLES[id]) id = "panel";
+  $$("main > section").forEach((s) => (s.hidden = s.id !== id));
+  $$(".rail-nav a").forEach((a) => a.classList.toggle("active", a.dataset.go === id));
+  $("#crumbNow").textContent = TITLES[id];
+  if (history.replaceState) history.replaceState(null, "", "#" + id);
+  window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+  if (id === "entrenamiento") { updateArchInfo(); if (S.hist) drawLoss(S.hist); if (S.trained) { drawROC(rocPoints(S.testY.map((v) => (v >= Number($("#thr").value) ? 1 : 0)), S.predTest), S.metrics.auc); drawImportance(S.imp); } }
+  if (id === "prediccion" && S.trained) enablePrediction();
+  if (id === "datos") renderData();
+  if (id === "panel") updatePanel();
+}
+function updateArchInfo() {
+  const feats = S.features.filter((f) => S.cols.some((c) => c.name === f));
+  let nIn = 0;
+  for (const f of feats) {
+    const c = S.cols.find((x) => x.name === f);
+    if (c.type === "num") nIn += 1;
+    else nIn += Math.min(20, columnLevels(validRows(), f).length || 1);
+  }
+  const h1 = Number($("#h1").value), h2 = Number($("#h2").value);
+  const sizes = [nIn, h1].concat(h2 > 0 ? [h2] : []).concat([1]);
+  $("#archInfo").textContent = `arquitectura: ${sizes.join(" → ")}  ·  ${feats.length} variables de entrada`;
+}
+
+/* ---------------------------------------------------------------------
+   EVENTOS
+   --------------------------------------------------------------------- */
+function bind() {
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-go]");
+    if (t) { e.preventDefault(); go(t.dataset.go); }
+  });
+  $$(".seg button").forEach((b) => b.addEventListener("click", () => {
+    $$(".seg button").forEach((x) => x.classList.remove("on"));
+    b.classList.add("on");
+    S.split = b.dataset.split.split(",").map((v) => Number(v) / 100);
+  }));
+  ["h1", "h2", "act"].forEach((id) => $("#" + id).addEventListener("change", updateArchInfo));
+  $("#fileInput").addEventListener("change", (e) => { ingestFile(e.target.files[0]); e.target.value = ""; });
+  const drop = $("#drop");
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => { ingestFile(e.dataTransfer.files[0]); });
+  $("#btnPasteToggle").addEventListener("click", () => { const b = $("#pasteBox"); b.hidden = !b.hidden; });
+  $("#btnPasteLoad").addEventListener("click", () => {
+    const txt = $("#pasteArea").value.trim();
+    if (!txt) { toast("Pegue primero los datos.", true); return; }
+    try {
+      const { headers, records } = sheetToRecords(parseDelimited(txt));
+      applyDataset(headers, records, "datos pegados");
+      $("#pasteBox").hidden = true;
+    } catch (err) { toast("No se pudo interpretar el texto: " + err.message, true); }
+  });
+  $("#btnClearData").addEventListener("click", () => {
+    S.rows = []; S.headers = []; S.cols = []; S.trained = false; S.net = null; S.metrics = null; S.imp = null; S.fileName = "";
+    localStorage.removeItem("prana.v1");
+    $("#previewWrap").innerHTML = `<div class="empty"><b>Base vacía</b><p>Cargue un archivo o use la base de demostración.</p></div>`;
+    $("#featList").innerHTML = ""; $("#selTarget").innerHTML = ""; $("#selId").innerHTML = ""; $("#selFilter").innerHTML = "";
+    $("#dRows").textContent = "0"; $("#dMean").textContent = "—"; $("#mRows").textContent = "0";
+    updatePanel(); updateRail(); updateSteps(); toast("Base de datos vaciada.");
+  });
+  $("#btnTopLoad").addEventListener("click", () => setTimeout(() => $("#fileInput").click(), 260));
+  $("#btnDemo").addEventListener("click", demoDataset);
+  $$("[data-demo]").forEach((b) => b.addEventListener("click", demoDataset));
+  $("#btnTemplate").addEventListener("click", downloadTemplate);
+  $("#btnTemplateTop").addEventListener("click", downloadTemplate);
+  $("#selTarget").addEventListener("change", (e) => { S.target = e.target.value; S.trained = false; renderData(); buildFeatureList(); persist(); });
+  $("#selId").addEventListener("change", (e) => { S.idCol = e.target.value; persist(); });
+  $("#selFilter").addEventListener("change", (e) => { S.filterCol = e.target.value; S.trained = false; renderData(); persist(); });
+  $("#btnFeatAll").addEventListener("click", () => { $$("#featList input[data-feat]").forEach((i) => { if (!i.disabled) i.checked = true; }); S.features = $$("#featList input[data-feat]:checked").map((i) => i.dataset.feat); updateArchInfo(); });
+  $("#btnFeatNone").addEventListener("click", () => { $$("#featList input[data-feat]").forEach((i) => (i.checked = false)); S.features = []; updateArchInfo(); });
+  $("#tblSearch").addEventListener("input", (e) => {
+    const q = e.target.value.toLowerCase();
+    $$("#previewWrap tbody tr").forEach((tr) => { tr.style.display = tr.textContent.toLowerCase().includes(q) ? "" : "none"; });
+  });
+  $("#thr").addEventListener("input", (e) => {
+    $("#thrVal").textContent = Number(e.target.value).toFixed(1) + " %";
+  });
+  $("#thr").addEventListener("change", () => { if (S.trained) refreshMetrics(); else updatePanel(); });
+  $("#btnTrain").addEventListener("click", runTraining);
+  $("#btnExportJson").addEventListener("click", exportJson);
+  $("#btnExportCsv").addEventListener("click", exportCsv);
+  $("#btnReport").addEventListener("click", buildReport);
+  $("#btnReport2").addEventListener("click", buildReport);
+  $("#btnExportAll").addEventListener("click", exportJson);
+  $("#predForm").addEventListener("submit", (e) => { e.preventDefault(); if (!S.trained) return; renderPrediction(readPredForm()); });
+  $("#btnPredExample").addEventListener("click", loadExample);
+  $("#btnResetForm").addEventListener("click", () => { $$("#predFields [data-pf]").forEach((el) => { if (el.tagName !== "SELECT") el.value = ""; }); });
+  $("#btnBatch").addEventListener("click", () => { const p = $("#batchPanel"); p.hidden = !p.hidden; if (!p.hidden) p.scrollIntoView({ behavior: "smooth", block: "start" }); });
+  $("#btnBatchClose").addEventListener("click", () => { $("#batchPanel").hidden = true; });
+  $("#btnBatchCsv").addEventListener("click", downloadBatch);
+  $("#fileBatch").addEventListener("change", (e) => { ingestBatch(e.target.files[0]); e.target.value = ""; });
+  const db = $("#dropBatch");
+  db.addEventListener("dragover", (e) => { e.preventDefault(); db.classList.add("over"); });
+  db.addEventListener("dragleave", () => db.classList.remove("over"));
+  db.addEventListener("drop", (e) => { e.preventDefault(); db.classList.remove("over"); ingestBatch(e.dataTransfer.files[0]); });
+  $$(".man-nav a").forEach((a) => a.addEventListener("click", (e) => {
+    e.preventDefault();
+    const el = $(a.getAttribute("href"));
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 74, behavior: "smooth" });
+    $$(".man-nav a").forEach((x) => x.classList.remove("on"));
+    a.classList.add("on");
+  }));
+  window.addEventListener("hashchange", () => go(location.hash.replace("#", "")));
+  let rzTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(() => { if (S.hist) drawLoss(S.hist); }, 200);
+  });
+}
+function downloadTemplate() {
+  const headers = ["N°", "CUI", "PROYECTO DE INVERSIÓN", "TIPO DE INFRAESTRUCTURA", "FACTOR DE DESEMPEÑO", "ACTIVIDAD", "% DE RETRASO", "MONTO_CONTRATO", "PLAZO_DIAS"];
+  const rows = [headers];
+  const src = S.rows.length ? S.rows.slice(0, 12) : [];
+  if (src.length) {
+    src.forEach((r) => rows.push(headers.map((h) => (r[h] !== undefined ? r[h] : ""))));
+  } else {
+    rows.push([1, "2420842", "DENOMINACIÓN DEL PROYECTO", "infraestructura educativa", "lluvias", "ESTRUCTURA", 5, 1500000, 180]);
+  }
+  download(makeXlsx(rows, "Datos"), "plantilla_prana_datos.xlsx");
+  toast("Plantilla descargada: complete una fila por proyecto.");
+}
+
+/* ---------------------------------------------------------------------
+   INICIO
+   --------------------------------------------------------------------- */
+(function init() {
+  bind();
+  if (!restore()) seedReference();
+  $("#thrVal").textContent = Number($("#thr").value).toFixed(1) + " %";
+  updateArchInfo();
+  updatePanel();
+  updateRail();
+  updateSteps();
+  const h = location.hash.replace("#", "");
+  go(TITLES[h] ? h : "panel");
+  if (!S.trained) {
+    $("#progLabel").textContent = "Sin iniciar";
+  }
+})();
+</script>
+</body>
+</html>
