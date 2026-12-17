@@ -2717,6 +2717,175 @@ function downloadTemplate() {
   toast("Plantilla descargada: complete una fila por proyecto.");
 }
 
+
+/* ---------------------------------------------------------------------
+   ADAPTACIÓN METODOLÓGICA · PLAN DE TESIS (2026)
+   Una fila representa proyecto + fecha de corte + horizonte.
+   --------------------------------------------------------------------- */
+(function applyThesisMethodology(){
+  // El objetivo principal del plan es la ocurrencia futura (0/1).
+  const originalApplyDataset = applyDataset;
+  applyDataset = function(headers, records, fileName){
+    originalApplyDataset(headers, records, fileName);
+    if (headers.includes("RETRASO_FUTURO")) {
+      S.target = "RETRASO_FUTURO";
+      S.idCol = headers.includes("CUI") ? "CUI" : "PROYECTO DE INVERSIÓN";
+      buildSelectors();
+      buildFeatureList();
+      renderData();
+      persist();
+    }
+  };
+
+  // Evita incluir resultados futuros o identificadores como predictores.
+  autoFeatureNames = function(){
+    return S.cols.filter(c=>{
+      if(c.name===S.target || c.name===S.idCol) return false;
+      if(/^N°$/.test(c.name)) return false;
+      if(/RETRASO_FUTURO_DIAS|DESVIACION_FUTURA_PLAZO_PCT|FECHA_RESULTADO|DIAS_RETRASO_REAL/i.test(c.name)) return false;
+      if(/CUI|FECHA_CORTE|FECHA_INICIO|FECHA_FIN|PROYECTO DE INVERSIÓN/i.test(c.name)) return false;
+      if(c.type==="cat" && (c.unique>25 || c.unique>S.rows.length*.5)) return false;
+      if(c.nonEmpty<Math.max(3,S.rows.length*.5)) return false;
+      return true;
+    }).map(c=>c.name);
+  };
+
+  // Mantiene todos los cortes de un mismo proyecto en una sola partición.
+  makeSplit = function(rows, fracs, seed, stratify, thr){
+    const rnd=mulberry32(seed), train=[], val=[], test=[], grouped=new Map();
+    rows.forEach((r,i)=>{
+      const key=String(r.CUI||r["PROYECTO DE INVERSIÓN"]||("registro-"+i)).trim().toLowerCase();
+      if(!grouped.has(key)) grouped.set(key,{idx:[],label:0});
+      const g=grouped.get(key); g.idx.push(i);
+      if(parseNum(r[S.target])===1) g.label=1;
+    });
+    const groups=[...grouped.values()];
+    const assign=arr=>{
+      const a=shuffled(arr,rnd), nt=Math.max(1,Math.round(a.length*fracs[2])), nv=Math.max(1,Math.round(a.length*fracs[1]));
+      a.slice(0,nt).forEach(g=>test.push(...g.idx));
+      a.slice(nt,nt+nv).forEach(g=>val.push(...g.idx));
+      a.slice(nt+nv).forEach(g=>train.push(...g.idx));
+    };
+    if(stratify){assign(groups.filter(g=>g.label===0));assign(groups.filter(g=>g.label===1));}
+    else assign(groups);
+    if(!val.length&&train.length>1) val.push(...train.splice(0,1));
+    if(!test.length&&train.length>1) test.push(...train.splice(0,1));
+    return {train,val,test};
+  };
+
+  // Salida sigmoide y entropía cruzada binaria.
+  MLP.prototype.forward = function(x){
+    const a=[x], zs=[]; let cur=x;
+    for(let l=0;l<this.L;l++){
+      const nin=this.sizes[l], nout=this.sizes[l+1], W=this.W[l], b=this.b[l], z=new Float64Array(nout);
+      for(let j=0;j<nout;j++){let sum=b[j],base=j*nin;for(let i=0;i<nin;i++)sum+=W[base+i]*cur[i];z[j]=sum;}
+      let out;
+      if(l===this.L-1){out=new Float64Array(nout);for(let j=0;j<nout;j++){const v=Math.max(-30,Math.min(30,z[j]));out[j]=1/(1+Math.exp(-v));}}
+      else{out=new Float64Array(nout);for(let j=0;j<nout;j++)out[j]=this.activate(z[j]);}
+      zs.push(z);a.push(out);cur=out;
+    }
+    return {a,z:zs};
+  };
+  mseOf = function(net,X,Y){
+    let loss=0;
+    for(let i=0;i<X.length;i++){
+      const p=Math.max(1e-7,Math.min(1-1e-7,net.forward(X[i]).a[net.L][0]));
+      loss-=Y[i]*Math.log(p)+(1-Y[i])*Math.log(1-p);
+    }
+    return loss/Math.max(1,X.length);
+  };
+
+  // Entrenamiento binario: RETRASO_FUTURO = 1 sí / 0 no.
+  runTraining = async function(){
+    if(training)return;
+    const rows=validRows();
+    if(rows.length<12){toast("Se requieren al menos 12 registros válidos para entrenar.",true);return;}
+    const labels=new Set(rows.map(r=>parseNum(r[S.target])));
+    if(labels.size!==2||[...labels].some(v=>v!==0&&v!==1)){toast("RETRASO_FUTURO debe contener 0 y 1, con ambas clases presentes.",true);return;}
+    const feats=S.features.filter(f=>S.cols.some(c=>c.name===f));
+    if(!feats.length){toast("Seleccione al menos una variable predictora.",true);return;}
+    training=true;const btn=$("#btnTrain");btn.disabled=true;btn.textContent="Entrenando…";
+    $("#progLabel").textContent="Preparando clasificación binaria…";
+    await new Promise(r=>setTimeout(r,25));
+    const seed=Math.max(1,Number($("#seed").value)||42),prep=buildPrep(rows,feats);
+    const split=makeSplit(rows,S.split,seed,$("#stratify").checked,.5);
+    const Xall=rows.map(r=>encodeRow(r,prep)),yAll=rows.map(r=>parseNum(r[S.target]));
+    const trI=split.train,vaI=split.val,teI=split.test;
+    const Xtr=trI.map(i=>Xall[i]),Xva=vaI.map(i=>Xall[i]),Xte=teI.map(i=>Xall[i]);
+    const Ytr=trI.map(i=>yAll[i]),Yva=vaI.map(i=>yAll[i]);
+    const h1=Math.max(2,Number($("#h1").value)||8),h2=Number($("#h2").value)||0,sizes=[prep.nIn,h1];
+    if(h2>0)sizes.push(h2);sizes.push(1);
+    const net=new MLP(sizes,$("#act").value,seed);
+    const lr=Number($("#lr").value),l2=Number($("#l2").value),bs=Math.min(Number($("#batch").value),Math.max(1,Xtr.length));
+    const maxEpochs=Number($("#epochs").value),early=$("#earlyStop").checked;
+    S.prep=prep;S.net=net;S.splitMeta={train:trI.length,val:vaI.length,test:teI.length,fracs:S.split.slice(),seed,groupedBy:"CUI/proyecto"};
+    S.trainRows=rows;S.Xall=Xall;S.yAll=yAll;S.testY=teI.map(i=>yAll[i]);S.ytestIdx=teI;S.yMean=0;S.ySd=1;
+    const hist={train:[],val:[]};let best=Infinity,bestW=net.W.map(w=>w.slice()),bestB=net.b.map(b=>b.slice()),bestEp=0,patience=0;
+    const t0=performance.now(),rnd=mulberry32(seed+7),order=trI.map((_,i)=>i);
+    for(let ep=1;ep<=maxEpochs;ep++){
+      const perm=shuffled(order,rnd);
+      for(let st=0;st<perm.length;st+=bs){
+        net.zeroGrad();let cnt=0;
+        for(let k=st;k<Math.min(perm.length,st+bs);k++){const i=perm[k];net.backward(net.forward(Xtr[i]),Ytr[i]);cnt++;}
+        if(cnt)net.step(lr,l2,cnt);
+      }
+      const lt=mseOf(net,Xtr,Ytr),lv=mseOf(net,Xva,Yva);hist.train.push(lt);hist.val.push(lv);
+      if(lv<best-1e-7){best=lv;bestEp=ep;patience=0;bestW=net.W.map(w=>w.slice());bestB=net.b.map(b=>b.slice());}else patience++;
+      if(ep%2===0||ep===maxEpochs){
+        $("#curEpoch").textContent=ep;$("#curEpochOf").textContent="de "+maxEpochs;
+        $("#curLoss").textContent=lt.toFixed(4);$("#curVal").textContent=lv.toFixed(4);
+        $("#progBar").style.width=(ep/maxEpochs*100).toFixed(1)+"%";$("#progPct").textContent=Math.round(ep/maxEpochs*100)+"%";
+        $("#progLabel").textContent="Entrenando · época "+ep;drawLoss(hist);
+        if(ep%8===0)await new Promise(r=>setTimeout(r,0));
+      }
+      if(early&&patience>=40)break;
+    }
+    if(early&&best<Infinity){net.W=bestW;net.b=bestB;}
+    const elapsed=performance.now()-t0;
+    S.predTest=teI.map((i,k)=>net.forward(Xte[k]).a[net.L][0]);
+    S.predTrain=trI.map((i,k)=>net.forward(Xtr[k]).a[net.L][0]);
+    S.hist=hist;S.trained=true;S.epochsRun=hist.train.length;S.bestEpoch=bestEp;S.elapsed=elapsed;
+    S.cfg={h1,h2,act:$("#act").value,lr,l2,bs,epochs:maxEpochs,seed,sizes,objective:"RETRASO_FUTURO (0/1)",loss:"binary cross-entropy"};
+    S.metrics=computeMetrics(S.testY,S.predTest,Number($("#thr").value));
+    S.imp=permutationImportance();refreshMetrics();
+    $("#progLabel").textContent="Entrenamiento finalizado";$("#progHint").textContent=(elapsed/1000).toFixed(1)+" s";
+    $("#progBar").style.width="100%";$("#progPct").textContent="100%";
+    btn.textContent="Reentrenar red";btn.disabled=false;training=false;
+    toast("Clasificador entrenado · AUC "+(Number.isFinite(S.metrics.auc)?S.metrics.auc.toFixed(3):"n/d"));
+    updateRail();updateSteps();updatePanel();enablePrediction();
+  };
+
+  predictOne = function(obj){return clamp(S.net.forward(encodeRow(obj,S.prep)).a[S.net.L][0],0,1);};
+  renderPrediction = function(obj){
+    const p=predictOne(obj),thr=Number($("#thr").value),positive=p>=thr;
+    const level=p>=.85?"Alerta muy alta":p>=.7?"Alerta alta":positive?"Alerta de retraso":"Sin alerta de retraso";
+    const cls=p>=.85?"crit":p>=.7?"high":positive?"mid":"low";
+    const action=positive?"Revisar programación, recursos, valorizaciones e incidencias contractuales antes del horizonte seleccionado.":"Mantener seguimiento y actualizar los indicadores en la siguiente fecha de corte.";
+    $("#predResultPanel").innerHTML=`<div class="panel-h"><h3>Resultado de clasificación</h3><span class="hint mono">${new Date().toLocaleString("es-PE")}</span></div>
+      <div class="panel-b"><div class="result"><div class="result-main"><span class="verdict ${cls}">${level}</span>
+      <div class="result-value" style="margin-top:12px"><b>${fmt(p*100,1)}</b><span>puntuación del modelo / 100</span></div>
+      <p class="txt-sm">Clasificación al umbral ${fmt(thr,2)}: <b>${positive?"con retraso futuro":"sin retraso futuro"}</b>. ${action}</p></div>
+      <div class="result-side"><div class="kv"><span>Horizonte</span><b>${esc(String(obj.HORIZONTE_DIAS||"—"))} días</b></div>
+      <div class="kv"><span>Umbral</span><b>${fmt(thr,2)}</b></div><div class="kv"><span>Registros de entrenamiento</span><b>${S.trainRows.length}</b></div></div></div></div>
+      <div class="panel-f">Salida sigmoide de clasificación. Es una puntuación del modelo; no equivale a probabilidad calibrada. No constituye dictamen contractual.</div>`;
+    renderSimilar(obj);S.lastPred={obj,pred:p,level};
+  };
+
+  downloadTemplate = function(){
+    const headers=["N°","CUI","PROYECTO DE INVERSIÓN","ENTIDAD","MODALIDAD_EJECUCION","TIPO_INFRAESTRUCTURA","FECHA_CORTE","HORIZONTE_DIAS","FECHA_INICIO_VIGENTE","FECHA_FIN_VIGENTE","PLAZO_VIGENTE_DIAS","DIAS_TRANSCURRIDOS","AVANCE_PROGRAMADO_PCT","AVANCE_EJECUTADO_PCT","DESVIACION_CRONOGRAMA_PP","DIAS_DESVIACION_CRONOGRAMA","MANO_OBRA_PROGRAMADA","MANO_OBRA_DISPONIBLE_PCT","RENDIMIENTO_PROGRAMADO","RENDIMIENTO_EJECUTADO","DISPONIBILIDAD_MATERIALES_PCT","DISPONIBILIDAD_EQUIPOS_PCT","VALORIZACION_PROGRAMADA_S","VALORIZACION_EJECUTADA_S","EJECUCION_PRESUPUESTAL_PCT","DESVIACION_FINANCIERA_PCT","ADICIONALES_N","MONTO_ADICIONALES_S","AMPLIACIONES_PLAZO_N","DIAS_AMPLIACION_APROBADOS","SUSPENSIONES_N","DIAS_SUSPENSION","INCIDENCIAS_N","CONSULTAS_PENDIENTES_N","APROBACIONES_PENDIENTES_N","RETRASO_FUTURO","RETRASO_FUTURO_DIAS","DESVIACION_FUTURA_PLAZO_PCT","FUENTE_DOCUMENTAL","OBSERVACIONES"];
+    download(makeXlsx([headers,headers.map(()=>"")],"Ficha de extracción"),"plantilla_prana_plan_tesis.xlsx");
+    toast("Plantilla metodológica descargada: una fila por proyecto, fecha de corte y horizonte.");
+  };
+  // Los horizontes permitidos quedan visibles y se usan como variable de entrada.
+  const thr=$("#thr");if(thr){thr.min="0";thr.max="1";thr.step="0.05";thr.value="0.5";}
+  const thrVal=$("#thrVal");if(thrVal)thrVal.textContent="0.50";
+  const help=thr?.closest(".panel")?.querySelector("p");
+  if(help)help.textContent="Umbral de clasificación de la ocurrencia futura: 0 = no retraso; 1 = retraso. Valor inicial: 0.50.";
+  const trainingText=$("#curLoss")?.parentElement?.querySelector(".d");if(trainingText)trainingText.textContent="entropía cruzada binaria";
+  const targetHelp=$("#selTarget")?.closest(".field")?.querySelector(".help");
+  if(targetHelp)targetHelp.textContent="Variable objetivo principal: RETRASO_FUTURO (0 = no; 1 = sí).";
+})();
+
 /* ---------------------------------------------------------------------
    INICIO
    --------------------------------------------------------------------- */
