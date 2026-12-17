@@ -2737,6 +2737,23 @@ function downloadTemplate() {
     }
   };
 
+  // No cargar bases antiguas ni datos sintéticos como si fueran observaciones del estudio.
+  const previousRestore = restore;
+  restore = function(){
+    const ok = previousRestore();
+    if(ok && !S.headers.includes("RETRASO_FUTURO")){
+      S.rows=[];S.headers=[];S.cols=[];S.types={};S.target="";S.features=[];S.fileName="";
+      return false;
+    }
+    return ok;
+  };
+  seedReference = function(){
+    S.rows=[];S.headers=[];S.cols=[];S.types={};S.target="";S.features=[];S.fileName="";
+    $("#previewWrap").innerHTML='<div class="empty"><b>Base de investigación vacía</b><p>Cargue registros documentales reales mediante la ficha del plan de tesis. No se precargan proyectos de referencia.</p></div>';
+    $("#dRows").textContent="0";$("#dCols").textContent="0";$("#dMean").textContent="—";$("#dSd").textContent="—";
+    updatePanel();updateRail();
+  };
+  demoDataset = function(){toast("La base sintética fue deshabilitada para evitar confundir datos simulados con evidencia de la tesis. Use registros documentales reales.",true);};
   // Evita incluir resultados futuros o identificadores como predictores.
   autoFeatureNames = function(){
     return S.cols.filter(c=>{
@@ -2799,6 +2816,8 @@ function downloadTemplate() {
   runTraining = async function(){
     if(training)return;
     const rows=validRows();
+    if(!S.headers.includes("HORIZONTE_DIAS")||!S.headers.includes("FECHA_CORTE")||!S.headers.includes("CUI")){toast("La ficha debe incluir CUI, FECHA_CORTE y HORIZONTE_DIAS.",true);return;}
+    if(rows.some(r=>![30,60,90].includes(parseNum(r.HORIZONTE_DIAS)))){toast("HORIZONTE_DIAS debe ser 30, 60 o 90 en todos los registros.",true);return;}
     if(rows.length<12){toast("Se requieren al menos 12 registros válidos para entrenar.",true);return;}
     const labels=new Set(rows.map(r=>parseNum(r[S.target])));
     if(labels.size!==2||[...labels].some(v=>v!==0&&v!==1)){toast("RETRASO_FUTURO debe contener 0 y 1, con ambas clases presentes.",true);return;}
