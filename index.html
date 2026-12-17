@@ -2751,6 +2751,7 @@ function downloadTemplate() {
     S.rows=[];S.headers=[];S.cols=[];S.types={};S.target="";S.features=[];S.fileName="";
     $("#previewWrap").innerHTML='<div class="empty"><b>Base de investigación vacía</b><p>Cargue registros documentales reales mediante la ficha del plan de tesis. No se precargan proyectos de referencia.</p></div>';
     $("#dRows").textContent="0";$("#dCols").textContent="0";$("#dMean").textContent="—";$("#dSd").textContent="—";
+    $("#featList").innerHTML="";$("#selTarget").innerHTML="";$("#selId").innerHTML="";$("#selFilter").innerHTML="";
     updatePanel();updateRail();
   };
   demoDataset = function(){toast("La base sintética fue deshabilitada para evitar confundir datos simulados con evidencia de la tesis. Use registros documentales reales.",true);};
@@ -2826,8 +2827,9 @@ function downloadTemplate() {
     training=true;const btn=$("#btnTrain");btn.disabled=true;btn.textContent="Entrenando…";
     $("#progLabel").textContent="Preparando clasificación binaria…";
     await new Promise(r=>setTimeout(r,25));
-    const seed=Math.max(1,Number($("#seed").value)||42),prep=buildPrep(rows,feats);
+    const seed=Math.max(1,Number($("#seed").value)||42);
     const split=makeSplit(rows,S.split,seed,$("#stratify").checked,.5);
+    const prep=buildPrep(split.train.map(i=>rows[i]),feats);
     const Xall=rows.map(r=>encodeRow(r,prep)),yAll=rows.map(r=>parseNum(r[S.target]));
     const trI=split.train,vaI=split.val,teI=split.test;
     const Xtr=trI.map(i=>Xall[i]),Xva=vaI.map(i=>Xall[i]),Xte=teI.map(i=>Xall[i]);
@@ -2911,7 +2913,7 @@ function downloadTemplate() {
 (function init() {
   bind();
   if (!restore()) seedReference();
-  $("#thrVal").textContent = Number($("#thr").value).toFixed(1) + " %";
+  $("#thrVal").textContent = Number($("#thr").value).toFixed(2);
   updateArchInfo();
   updatePanel();
   updateRail();
